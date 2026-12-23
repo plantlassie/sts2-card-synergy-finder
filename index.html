@@ -61,6 +61,11 @@
     .synergy-panel > input { margin-bottom: 15px; }
     .synergy-results { display: grid; gap: 10px; margin-top: 14px; }
     .synergy-group { margin-top: 16px; }
+    .group-combo { padding: 14px; border: 1px solid var(--border); background: #1d202b; border-radius: 9px; margin: 9px 0; }
+    .group-combo h4 { margin: 0 0 7px; font-size: 14px; }
+    .group-combo p { margin: 7px 0 0; font-size: 13px; line-height: 1.5; color: #d5d6dd; }
+    .group-members { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+    .group-members .tag { font-size: 12px; }
     .synergy-group h3 { color: var(--accent); font-size: 14px; margin: 0 0 9px; }
     .synergy-result { padding: 13px; border: 1px solid var(--border); background: #1d202b; border-radius: 9px; }
     .synergy-result h4 { margin: 0 0 5px; font-size: 14px; }
@@ -111,7 +116,7 @@
       <div id="synergy-results" aria-live="polite">
         <div class="empty">Load the catalogue, then choose a card to explore its possible synergies.</div>
       </div>
-      <p class="notice">These are automatically inferred matches based on card text, tags, and keywords—not confirmed optimal combinations. The explanation shows the mechanic that connects each pair. Manual verification and 3+ card combinations are planned for later stages.</p>
+      <p class="notice">These are automatically inferred matches based on card text, tags, and keywords—not confirmed optimal combinations. The explanation shows the mechanic that connects each pair. Group patterns include the selected card plus at least two related cards. They are automatically inferred and still need manual verification; they are not optimized deck recommendations.</p>
     </section>
 
     <section id="results" aria-live="polite">
@@ -401,10 +406,32 @@
           a.card.name.localeCompare(b.card.name)
         );
       }
+      function getGroupSynergies(selected) {
+        const groups = [];
+        for (const rule of SYNERGY_RULES) {
+          const selectedSupplies = rule.supplies(selected);
+          const selectedBenefits = rule.benefits(selected);
+          if (!selectedSupplies && !selectedBenefits) continue;
+          const partners = state.cards.filter(other => {
+            if (other.id === selected.id) return false;
+            return (selectedSupplies && rule.benefits(other)) ||
+              (selectedBenefits && rule.supplies(other));
+          });
+          if (partners.length >= 2) {
+            groups.push({
+              rule,
+              direction: selectedSupplies ? "The selected card provides the shared mechanic" : "The selected card benefits from the shared mechanic",
+              partners
+            });
+          }
+        }
+        return groups.sort((a,b) => b.partners.length - a.partners.length);
+      }
+
       function renderSynergies() {
         const selected = findSelectedCard();
         if (!synergyInput.value.trim()) {
-          synergyResults.innerHTML = '<div class="empty">Choose a card above to see possible two-card synergies.</div>';
+          synergyResults.innerHTML = '<div class="empty">Choose a card above to see pair connections and multi-card group patterns.</div>';
           return;
         }
         if (!selected) {
@@ -412,12 +439,13 @@
           return;
         }
         const matches = getSynergies(selected);
-        if (!matches.length) {
+        const groupMatches = getGroupSynergies(selected);
+        if (!matches.length && !groupMatches.length) {
           synergyResults.innerHTML = '<div class="empty">No matches found by the current rules for <strong>' + safeText(selected.name) + '</strong>. This does not mean the card has no synergies; the rule set is still being expanded.</div>';
           return;
         }
         const groups = ["Strong", "Moderate", "Situational", "Indirect"];
-        let output = '<p class="count">' + matches.length + ' possible connection' + (matches.length === 1 ? "" : "s") + ' for <strong>' + safeText(selected.name) + '</strong></p>';
+        let output = '<p class="count">' + matches.length + ' possible pair connections and ' + groupMatches.length + ' group patterns for <strong>' + safeText(selected.name) + '</strong></p>';
         for (const strength of groups) {
           const items = matches.filter(m => m.strength === strength);
           if (!items.length) continue;
@@ -426,6 +454,17 @@
             output += '<article class="synergy-result"><h4>' + safeText(item.card.name) + ' <span class="subtle">(' + safeText(characterName(item.card.color)) + ')</span></h4>' +
               '<div class="synergy-direction">' + safeText(item.direction) + ' · ' + safeText(item.rule.label) +
               ' · Confidence: ' + safeText(item.confidence) + '</div><p>' + safeText(item.reason) + '</p></article>';
+          }
+          output += '</div>';
+        }
+        if (groupMatches.length) {
+          output += '<div class="synergy-group"><h3>Multi-card group combinations</h3><p class="muted">Each group includes the selected card plus at least two cards connected by the same mechanic. These are possible shared-engine groupings, not guaranteed optimized decks.</p>';
+          for (const group of groupMatches) {
+            output += '<article class="group-combo"><h4>' + safeText(group.rule.label) + ' group · ' + (group.partners.length + 1) + ' cards</h4>' +
+              '<div class="synergy-direction">' + safeText(group.direction) + ' · Strength: ' + safeText(group.rule.strength) + ' · Confidence: Likely</div>' +
+              '<div class="group-members"><span class="tag">' + safeText(selected.name) + ' (' + safeText(characterName(selected.color)) + ')</span>' +
+              group.partners.map(card => '<span class="tag">' + safeText(card.name) + ' (' + safeText(characterName(card.color)) + ')</span>').join('') +
+              '</div><p>' + safeText(group.rule.explanation) + ' This group brings multiple cards into the same mechanic, which may make that strategy more consistent.</p></article>';
           }
           output += '</div>';
         }
