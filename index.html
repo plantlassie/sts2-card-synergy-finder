@@ -103,13 +103,95 @@
     .notice { margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.5; }
     @media (max-width: 850px) { .search-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .search-row .search-field { grid-column: 1 / -1; } }
     @media (max-width: 520px) { header { padding: 22px; } main { margin-top: 22px; } .search-row { grid-template-columns: 1fr 1fr; gap: 11px; } .search-row .search-field { grid-column: 1 / -1; } .cards { grid-template-columns: 1fr; } }
+  
+    /* Illustrated reference layout */
+    :root {
+      --bg: #0e131d; --panel: #192331; --panel2: #233346; --text: #f4f1e8;
+      --muted: #b3c0d0; --accent: #efc681; --border: #344357; --focus: #f9d599;
+    }
+    body { background: radial-gradient(ellipse at 50% 0%, #263244 0, #121b29 28rem, var(--bg) 65rem); }
+    header { position: relative; overflow: hidden; padding: 34px max(22px, calc((100% - 1180px)/2)); background: linear-gradient(115deg, #202d3e 0%, #1a2637 60%, #292939 100%); border-bottom: 1px solid #455366; }
+    .hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 112px; }
+    .hero-copy { position: relative; z-index: 1; }
+    .brand { font-size: 11px; letter-spacing: 1.6px; }
+    h1 { font-size: clamp(30px, 4vw, 45px); font-weight: 770; letter-spacing: -1.7px; line-height: 1.09; }
+    header p { margin-top: 10px; max-width: 490px; line-height: 1.55; }
+    .hero-gallery { display: flex; gap: 8px; flex: 0 0 auto; align-items: center; }
+    .hero-gallery .art { width: clamp(62px, 8vw, 100px); height: clamp(77px, 10vw, 125px); border-radius: 9px; border: 1px solid #6f7782; box-shadow: 0 6px 18px #0b101966; background: #101925; transform: rotate(-5deg); }
+    .hero-gallery .art:nth-child(2n) { transform: rotate(5deg) translateY(5px); }
+    main { margin-top: 30px; }
+    h2 { color: #f5e9d4; font-size: 23px; letter-spacing: -.35px; }
+    .intro p, .synergy-panel > p { line-height: 1.55; }
+    .panel { box-shadow: 0 12px 28px #070b112b; border-radius: 14px; background: linear-gradient(135deg, #1c2939, #192331); }
+    input, select { background: #101925; border-color: #465568; }
+    .reset:hover { border-color: var(--accent); }
+    #results { margin-top: 24px; }
+    .cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+    [data-character="ironclad"] { --card-accent: #ef897d; --card-glow: #653b3c; }
+    [data-character="silent"] { --card-accent: #89d8aa; --card-glow: #2d5a49; }
+    [data-character="defect"] { --card-accent: #85caff; --card-glow: #2a4d70; }
+    [data-character="regent"] { --card-accent: #f1c774; --card-glow: #65512d; }
+    [data-character="necrobinder"] { --card-accent: #d9a4e9; --card-glow: #583961; }
+    [data-character="curse"] { --card-accent: #c4a4e9; --card-glow: #4f3b66; }
+    [data-character="token"] { --card-accent: #88d4d1; --card-glow: #315456; }
+    .card { border-radius: 13px; border-top: 3px solid var(--card-accent, #d5cdc0); background: #192331; box-shadow: 0 5px 18px #080b1229; }
+    .card:hover { border-color: var(--card-accent, #d5cdc0); }
+    .card summary { padding: 0; }
+    .card summary:hover { background: #1e2c3c; }
+    .art { display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at center, var(--card-glow, #3b475c), #111a27 85%); }
+    .art img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+    .art.is-missing img { display: none; }
+    .art-fallback { display: none; color: var(--muted); text-align: center; padding: 5px; font-size: 11px; }
+    .art.is-missing .art-fallback { display: block; }
+    .card-art { height: 154px; border-bottom: 1px solid var(--border); }
+    .card-body { padding: 15px 16px 13px; }
+    .card-top { align-items: flex-start; }
+    .card h3 { font-size: 18px; font-weight: 740; letter-spacing: -.3px; line-height: 1.25; }
+    .card-character { font-size: 11px; color: var(--card-accent); font-weight: 750; margin-bottom: 5px; letter-spacing: .45px; }
+    .costs { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 auto; max-width: 105px; }
+    .cost { width: auto; height: auto; min-height: 24px; padding: 4px 7px; border-radius: 7px; color: #f3d39b; background: #3c3428; border: 1px solid #816a43; font-size: 11px; white-space: nowrap; }
+    .cost.star { background: #2e394d; border-color: #687fa0; color: #c9ddff; }
+    .tag { border-color: #465568; color: #c6d0db; padding: 4px 8px; border-radius: 6px; }
+    .tag.keyword { color: var(--card-accent); border-color: var(--card-accent, #d5cdc0); background: #101925; }
+    .desc { color: #f4f1eb; font-size: 14px; line-height: 1.55; margin-top: 10px; }
+    .mechanic-list { margin: 13px 0 0; padding: 9px 11px; border-radius: 7px; background: #101925; border-left: 2px solid var(--card-accent, #bd9d70); }
+    .mechanic-list div { font-size: 12px; line-height: 1.48; color: #c6d1df; margin: 0 0 7px; }
+    .mechanic-list div:last-child { margin-bottom: 0; }
+    .mechanic-list strong { color: #f2d598; }
+    .upgrade-toggle { display: flex; justify-content: space-between; align-items: center; margin-top: 13px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px; color: var(--muted); }
+    .upgrade-toggle::after { content: '+'; font-size: 17px; line-height: 1; color: var(--accent); }
+    .card[open] .upgrade-toggle::after { content: '−'; }
+    .details { background: #121c29; padding: 15px 16px; }
+    .pathway-browser, .pathway { background: #131e2b; }
+    .pathway { margin-top: 12px; padding: 19px; border-radius: 12px; }
+    .pathway h3 { font-size: 19px; }
+    .pathway-top { flex-wrap: wrap; }
+    .path-steps { gap: 12px; }
+    .path-step { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 13px; border-left: 3px solid var(--card-accent, #a7b4c8); background: #1c2939; padding: 13px; }
+    .path-step .art { height: 96px; border-radius: 7px; border: 1px solid var(--border); }
+    .path-step-head strong { font-size: 16px; }
+    .path-step .path-explain { color: #c0ccda; }
+    .path-step .mechanic-list { margin-top: 9px; }
+    .path-number { background: #111a28; }
+    .path-role { color: var(--card-accent, var(--accent)); }
+    .pathway-card-button { border-radius: 8px; gap: 8px; justify-content: flex-start; }
+    .pathway-card-button .art { width: 42px; height: 44px; border-radius: 5px; flex: 0 0 auto; }
+    .pathway-card-button .directory-text { min-width: 0; }
+    .pathway-card-button small { display: block; text-align: left; margin-top: 3px; line-height: 1.35; }
+    .notice a { color: var(--accent); }
+    @media (max-width: 700px) { .hero { display: block; } .hero-gallery { margin-top: 20px; gap: 9px; } .hero-gallery .art { width: 62px; height: 75px; } }
+    @media (max-width: 520px) { header { padding: 23px 18px; } main { padding: 0 13px; margin-top: 20px; } .panel { padding: 14px; } .cards { grid-template-columns: 1fr; } .card-art { height: 140px; } .pathway { padding: 12px; } .path-step { grid-template-columns: 65px minmax(0,1fr); gap: 9px; padding: 9px; } .path-step .art { height: 76px; } .pathway-card-grid { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">Community Card Reference</div>
-    <h1>Card Synergy Finder</h1>
-    <p>Explore Slay the Spire 2 cards and their mechanics.</p>
+    <div class="hero"><div class="hero-copy">
+      <div class="brand">Slay the Spire 2 · Community reference</div>
+      <h1>Card Synergy Finder</h1>
+      <p>Find cards, understand their effects, and explore how they work together.</p>
+    </div><div class="hero-gallery" aria-hidden="true"><div class="art" data-character="ironclad"><img src="https://spire-archive.com/images/sts2/cards/bash.png" alt="" decoding="async"><span class="art-fallback" aria-hidden="true">Artwork unavailable</span></div><div class="art" data-character="silent"><img src="https://spire-archive.com/images/sts2/cards/blade_dance.png" alt="" decoding="async"><span class="art-fallback" aria-hidden="true">Artwork unavailable</span></div><div class="art" data-character="defect"><img src="https://spire-archive.com/images/sts2/cards/ball_lightning.png" alt="" decoding="async"><span class="art-fallback" aria-hidden="true">Artwork unavailable</span></div><div class="art" data-character="regent"><img src="https://spire-archive.com/images/sts2/cards/furnace.png" alt="" decoding="async"><span class="art-fallback" aria-hidden="true">Artwork unavailable</span></div><div class="art" data-character="necrobinder"><img src="https://spire-archive.com/images/sts2/cards/haunt.png" alt="" decoding="async"><span class="art-fallback" aria-hidden="true">Artwork unavailable</span></div></div></div>
   </header>
 
   <main>
@@ -157,12 +239,12 @@
     <section id="results" aria-live="polite">
       <div class="loading"><span class="spinner" aria-hidden="true"></span>Loading cards from Spire Archive…</div>
     </section>
-    <p class="notice">Card data is retrieved live from <a href="https://spire-archive.com" target="_blank" rel="noopener noreferrer">Spire Archive</a>. This is an independent community project and is not affiliated with Mega Crit. Card information may change as the game is updated.</p>
+    <p class="notice">Card data and artwork are retrieved from <a href="https://spire-archive.com" target="_blank" rel="noopener noreferrer">Spire Archive</a>. This is an independent community project and is not affiliated with Mega Crit. Mechanic explanations are plain-language references based on Spire Archive and the <a href="https://slaythespire.wiki.gg/wiki/Keywords_(Slay_the_Spire_2)" target="_blank" rel="noopener noreferrer">community keyword guide</a>. Rules and card information may change as the game is updated. Artwork belongs to its respective rights holders.</p>
   </main>
 
   <footer>
     An independent community project. Not affiliated with Mega Crit.
-    <br>Card data source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
+    <br>Card data and artwork source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
 
   <script>
@@ -172,7 +254,7 @@
       const CHARACTER_NAMES = {
         ironclad: "Ironclad", silent: "Silent", defect: "Defect",
         regent: "Regent", necrobinder: "Necrobinder",
-        colorless: "Colorless", event: "Event / special"
+        colorless: "Colorless", event: "Event / special", token: "Token", curse: "Curse", status: "Status", quest: "Quest"
       };
       const state = { cards: [], filtered: [], query: "", character: "", type: "", rarity: "", cost: "" };
       const el = {
@@ -226,24 +308,401 @@
         }
         return parts.join("\n");
       }
+
+      const MECHANICS = [
+  [
+    "Sly",
+    "If you discard this card from your hand during your turn (before the normal end-of-turn discard), it plays for free."
+  ],
+  [
+    "Exhaust",
+    "Removes the card from use for the rest of this fight, not from your permanent deck.",
+    "\\b[Ee]xhaust(?:ed|s|ing)?\\b"
+  ],
+  [
+    "Innate",
+    "This card begins each fight in your hand."
+  ],
+  [
+    "Ethereal",
+    "If it is still in your hand when your turn ends, it is removed for the rest of the fight."
+  ],
+  [
+    "Eternal",
+    "You cannot remove this card from your deck or transform it into another card."
+  ],
+  [
+    "Unplayable",
+    "You cannot play this card."
+  ],
+  [
+    "Retain",
+    "Keep the card in your hand when your turn ends instead of discarding it.",
+    "\\b[Rr]etain(?:ed|s|ing)?\\b"
+  ],
+  [
+    "Poison",
+    "A poisoned creature loses HP equal to its Poison amount when Poison triggers. Each trigger reduces Poison by 1."
+  ],
+  [
+    "Doom",
+    "When a creature ends its turn, it dies if its Doom is at least as high as its remaining HP."
+  ],
+  [
+    "Strength",
+    "Adds damage to attacks."
+  ],
+  [
+    "Dexterity",
+    "Increases the Block you gain from cards."
+  ],
+  [
+    "Vulnerable",
+    "The affected creature takes 50% more damage from attacks."
+  ],
+  [
+    "Weak",
+    "The affected creature's attacks deal 25% less damage."
+  ],
+  [
+    "Frail",
+    "You receive 25% less Block from cards."
+  ],
+  [
+    "Focus",
+    "Increases most Orb effects; Plasma is unaffected."
+  ],
+  [
+    "Artifact",
+    "Prevents an incoming negative effect (debuff)."
+  ],
+  [
+    "Buffer",
+    "Stops the next instance of HP loss."
+  ],
+  [
+    "Intangible",
+    "Reduces damage taken and HP loss to 1 for the turn."
+  ],
+  [
+    "Thorns",
+    "Deals damage back when you are hit by an attack."
+  ],
+  [
+    "Plating",
+    "Grants Block at the end of your turn, then decreases by 1 at the start of your next turn."
+  ],
+  [
+    "Vigor",
+    "Adds damage to your next attack."
+  ],
+  [
+    "Regen",
+    "Restores HP at turn end, then decreases by 1."
+  ],
+  [
+    "Slippery",
+    "The next time the creature would lose HP, it loses only 1 instead."
+  ],
+  [
+    "Confused",
+    "Randomizes card energy costs between 0 and 3 when drawn."
+  ],
+  [
+    "Debilitate",
+    "Doubles the effects of Vulnerable and Weak for 2 turns."
+  ],
+  [
+    "Replay",
+    "Plays the card extra times; Replay 2 means two extra plays."
+  ],
+  [
+    "Fatal",
+    "The listed bonus happens if this card kills an enemy that isn't a minion."
+  ],
+  [
+    "Forge",
+    "The first Forge of a fight creates Sovereign Blade in your hand. Forging adds damage to Sovereign Blade.",
+    "\\b[Ff]orge(?:s|d|ing)?\\b"
+  ],
+  [
+    "Sovereign Blade",
+    "A weapon card that starts at 10 damage, has Retain, and becomes stronger through Forge."
+  ],
+  [
+    "Summon",
+    "Brings Osty into the fight or increases his maximum HP if he is already alive.",
+    "\\b[Ss]ummon(?:s|ed|ing)?\\b"
+  ],
+  [
+    "Osty",
+    "The Necrobinder’s companion, with his own HP. Some cards have Osty attack or use his health.",
+    "\\bOsty\\b"
+  ],
+  [
+    "Soul",
+    "A created 0-Energy skill: draws 2 cards before upgrades and Exhausts when played.",
+    "\\bSouls?\\b"
+  ],
+  [
+    "Shiv",
+    "A created 0-Energy attack: deals 4 damage before upgrades and Exhausts when played.",
+    "\\bShivs?\\b"
+  ],
+  [
+    "Channel",
+    "Creates an Orb in an empty slot; with no free slots, an Orb is Evoked to make room.",
+    "\\b[Cc]hannel(?:s|ed|ing)?\\b"
+  ],
+  [
+    "Evoke",
+    "Activates an Orb’s active effect (usually stronger than its passive effect) and removes it.",
+    "\\b[Ee]voke(?:s|d)?\\b"
+  ],
+  [
+    "Orb",
+    "The Defect’s stored combat effect. Orbs can act passively and can also be Evoked.",
+    "\\bOrbs?\\b"
+  ],
+  [
+    "Orb Slot",
+    "A place that holds one Orb.",
+    "\\bOrb Slots?\\b"
+  ],
+  [
+    "Lightning",
+    "An Orb that damages a random enemy passively and deals another burst of damage when Evoked.",
+    "\\b(?:Lightning(?: Orb[s]?)?)\\b"
+  ],
+  [
+    "Frost",
+    "An Orb that provides Block passively and grants a burst of Block when Evoked."
+  ],
+  [
+    "Dark",
+    "An Orb that accumulates damage over time, then hits the lowest-HP enemy when Evoked.",
+    "\\bDark\\b"
+  ],
+  [
+    "Plasma",
+    "An Orb that grants 1 Energy at turn start or 2 Energy when Evoked; Focus does not affect it."
+  ],
+  [
+    "Glass",
+    "An Orb that damages all enemies, weakens after its passive effect, and damages all enemies when Evoked."
+  ],
+  [
+    "Stars",
+    "A second resource used by some Regent cards in addition to Energy; unspent Stars carry over.",
+    "\\bStars?\\b|\\[S\\]|★"
+  ],
+  [
+    "Energy",
+    "The resource you spend to play cards.",
+    "\\bEnergy\\b|\\[E\\]"
+  ],
+  [
+    "Block",
+    "A temporary shield that absorbs damage. It normally disappears at the start of your next turn.",
+    "\\bBlock\\b"
+  ],
+  [
+    "HP",
+    "Hit points, or remaining health. Running out of HP is fatal.",
+    "\\b(?:HP|health)\\b"
+  ],
+  [
+    "Draw Pile",
+    "The cards you will draw from next; your discard pile normally reshuffles into it when it runs out.",
+    "\\bDraw Pile\\b"
+  ],
+  [
+    "Discard Pile",
+    "Cards discarded or finished playing usually go here until they are shuffled back.",
+    "\\bDiscard Pile\\b"
+  ],
+  [
+    "Exhaust Pile",
+    "Cards removed from normal circulation for the remainder of combat.",
+    "\\bExhaust Pile\\b"
+  ],
+  [
+    "Upgrade",
+    "Changes a card to a stronger or otherwise modified version.",
+    "\\b[Uu]pgrad(?:e|ed|es|ing)\\b"
+  ],
+  [
+    "Transform",
+    "Replaces a card with a different card.",
+    "\\b[Tt]ransform(?:ed|s|ing)?\\b"
+  ],
+  [
+    "Status",
+    "A usually temporary card introduced during combat; it can disrupt your deck, though some have useful effects.",
+    "\\bStatus(?:es)?\\b"
+  ],
+  [
+    "Curse",
+    "A generally harmful card that stays in your deck.",
+    "\\b[Cc]urse(?:s|d)?\\b"
+  ],
+  [
+    "X cost",
+    "X represents the amount of the relevant resource spent when playing an X-cost card.",
+    "\\bX\\b"
+  ],
+  [
+    "Strike",
+    "Strike-related effects depend on the specified card’s wording; some check for cards containing “Strike” in their name.",
+    "\\b“Strike”|\\bStrike cards\\b"
+  ],
+  [
+    "Defend",
+    "The basic defensive skill card that gives Block; some effects specifically reward Defend cards.",
+    "\\bDefend cards\\b"
+  ],
+  [
+    "Osty attack",
+    "An attack carried out by Osty rather than directly by the player.",
+    "\\bOsty Attacks?\\b"
+  ],
+  [
+    "Minion card",
+    "A created Regent card, such as Minion Strike or Minion Sacrifice; these are distinct from enemy minions.",
+    "\\bMinion (?:Strike|Sacrifice|Dive Bomb)\\b"
+  ],
+  [
+    "Inky",
+    "An enchantment that makes the card apply 1 Weak."
+  ],
+  [
+    "Dazed",
+    "An unplayable Status that Exhausts at turn end if it remains in your hand."
+  ],
+  [
+    "Wound",
+    "An unplayable Status card.",
+    "\\bWounds?\\b"
+  ],
+  [
+    "Slimed",
+    "A 1-Energy Status: draw 1 card, then Exhaust."
+  ],
+  [
+    "Burn",
+    "An unplayable Status that deals 2 damage if it remains in your hand at turn end."
+  ],
+  [
+    "Void",
+    "An unplayable, Ethereal Status that makes you lose 1 Energy when drawn.",
+    "\\bVoid\\b"
+  ],
+  [
+    "Fuel",
+    "A 0-Energy card that grants 1 Energy and Exhausts."
+  ],
+  [
+    "Giant Rock",
+    "A card that costs 1 Energy and deals 20 damage before upgrades."
+  ],
+  [
+    "Sweeping Gaze",
+    "A 0-Energy card that makes Osty strike a random enemy for 10 before upgrades; it has Ethereal and Exhaust."
+  ],
+  [
+    "Minion Strike",
+    "A created 0-Energy attack that deals 6 damage and draws a card before upgrades, then Exhausts."
+  ],
+  [
+    "Minion Sacrifice",
+    "A created 0-Energy skill that gives 7 Block before upgrades, then Exhausts."
+  ],
+  [
+    "Minion Dive Bomb",
+    "A created 0-Energy attack that deals 13 damage before upgrades, then Exhausts."
+  ]
+];
+      const TAG_LABELS = { Strike: "Strike", Defend: "Defend", Shiv: "Shiv", OstyAttack: "Osty attack", Minion: "Minion card" };
+      const MECHANIC_RULES = MECHANICS.map(([name, definition, pattern]) => ({
+        name, definition, matcher: new RegExp(pattern || "\\b" + name + "\\b", "i")
+      }));
+
+      function characterTheme(card) {
+        const color = String(card.color || "").toLowerCase();
+        return /^[a-z]+$/.test(color) ? color : "colorless";
+      }
+      function cardArtwork(card, className = "") {
+        // Only allow the documented card-art paths from the existing data provider.
+        let art = "";
+        try {
+          const url = new URL(card.image_url || "", "https://spire-archive.com");
+          if (url.origin === "https://spire-archive.com" && /^\/images\/sts2\/cards\/[a-z0-9_-]+\.(png|webp|jpg|jpeg)$/i.test(url.pathname)) art = url.href;
+        } catch (_) {}
+        return '<div class="art ' + className + (art ? '' : ' is-missing') + '">' +
+          (art ? '<img loading="lazy" decoding="async" src="' + safeText(art) + '" alt="' + safeText((card.name || card.id) + ' artwork') + '">' : '') +
+          '<span class="art-fallback">Artwork unavailable</span></div>';
+      }
+
+      // Image requests may fail independently of data. Keep the description usable.
+      document.addEventListener("error", event => {
+        const img = event.target;
+        if (img.tagName === "IMG" && img.parentElement && img.parentElement.classList.contains("art")) {
+          img.parentElement.classList.add("is-missing");
+        }
+      }, true);
+      // Hero images can fail before this script executes.
+      document.querySelectorAll(".hero-gallery img").forEach(img => {
+        if (img.complete && !img.naturalWidth) img.parentElement.classList.add("is-missing");
+      });
+
+      function descriptionText(text) {
+        return String(text || "")
+          .replace(/\b(\d+|X)\s+\[E\]/g, "$1 Energy")
+          .replace(/\b(\d+|X)\s+\[S\]/g, "$1 Stars")
+          .replace(/(?:\[E\])+/g, s => (s.length / 3) + " Energy")
+          .replace(/(?:\[S\])+/g, s => (s.length / 3) + (s.length === 3 ? " Star" : " Stars"));
+      }
+      function describeMechanics(card, text, extraKeywords = []) {
+        const keywords = [...(card.keywords || []), ...extraKeywords];
+        const explicit = new Set([...keywords, ...(card.tags || []).map(tag => TAG_LABELS[tag]).filter(Boolean)].map(s => s.toLowerCase()));
+        if (card.star_cost > 0) explicit.add("stars");
+        if (String(card.cost).toUpperCase() === "X" || card.cost === -1) explicit.add("x cost");
+        if (card.type === "Status") explicit.add("status");
+        if (card.type === "Curse") explicit.add("curse");
+        if (card.color === "token") explicit.add(String(card.name || "").toLowerCase());
+        const matched = MECHANIC_RULES.filter(rule => explicit.has(rule.name.toLowerCase()) || rule.matcher.test(text || ""));
+        const unknown = keywords.filter(k => !MECHANIC_RULES.some(rule => rule.name.toLowerCase() === k.toLowerCase()));
+        if (!matched.length && !unknown.length) return "";
+        return '<div class="mechanic-list" aria-label="Mechanics explained">' +
+          matched.map(rule => '<div><strong>' + safeText(rule.name) + ':</strong> ' + safeText(rule.definition) + '</div>').join("") +
+          [...new Set(unknown)].map(k => '<div><strong>' + safeText(k) + ':</strong> Definition not yet available.</div>').join("") + '</div>';
+      }
+      function cardCosts(card) {
+        const cost = card.cost;
+        const energy = cost === null || cost === undefined ? "" :
+          '<span class="cost">' + safeText(cost === -1 ? "X" : cost) + ' Energy</span>';
+        const stars = Number(card.star_cost) > 0 ?
+          '<span class="cost star">' + safeText(card.star_cost) + (Number(card.star_cost) === 1 ? ' Star' : ' Stars') + '</span>' : "";
+        return '<div class="costs">' + energy + stars + '</div>';
+      }
+
       function renderCard(card) {
         const keywords = Array.isArray(card.keywords) ? card.keywords : [];
-        const tags = Array.isArray(card.tags) ? card.tags : [];
-        const meta = [
-          characterName(card.color), card.type || "Unknown type",
-          card.rarity || "Unknown rarity", ...keywords
-        ];
-        const badges = meta.map(item => '<span class="tag">' + safeText(item) + '</span>').join("");
-        const tagLine = tags.length ? '<p class="subtle" style="font-size:11px;margin:8px 0 0">Tags: ' + safeText(tags.join(", ")) + '</p>' : "";
+        const meta = [card.type || "Unknown type", card.rarity || "Unknown rarity"];
+        const badges = meta.map(item => '<span class="tag">' + safeText(item) + '</span>').join("") +
+          keywords.map(item => '<span class="tag keyword">' + safeText(item) + '</span>').join("");
         const upgrade = upgradeSummary(card);
         const upgradeBlock = upgrade
-          ? '<div class="details"><h4>Upgrade information</h4><p>' + safeText(upgrade) + '</p></div>'
+          ? '<div class="details"><h4>Upgrade information</h4><p>' + safeText(descriptionText(upgrade)) + '</p>' +
+            describeMechanics({...card, keywords: [], tags: [], star_cost: 0}, upgrade, card.upgrade?.add_keywords || []) + '</div>'
           : '<div class="details"><p class="subtle">No upgrade details supplied in the source data.</p></div>';
-        return '<details class="card"><summary><div class="card-top"><h3>' + safeText(card.name || card.id) +
-          '</h3><span class="cost" aria-label="Cost ' + safeText(card.cost) + '">' +
-          safeText(card.cost == null ? "?" : card.cost) + '</span></div><div class="meta">' + badges +
-          '</div><p class="desc">' + safeText(card.description || "No description supplied.") +
-          '</p>' + tagLine + '</summary>' + upgradeBlock + '</details>';
+        return '<details class="card" data-character="' + characterTheme(card) + '"><summary>' +
+          cardArtwork(card, "card-art") + '<div class="card-body"><div class="card-top"><div><div class="card-character">' +
+          safeText(characterName(card.color)) + '</div><h3>' + safeText(card.name || card.id) + '</h3></div>' +
+          cardCosts(card) + '</div><div class="meta">' + badges +
+          '</div><p class="desc">' + safeText(descriptionText(card.description) || (keywords.length ? "No additional effect text." : "No description supplied.")) +
+          '</p>' + describeMechanics(card, card.description) + '<div class="upgrade-toggle">Upgrade information</div></div></summary>' +
+          upgradeBlock + '</details>';
       }
       function applyFilters() {
         const q = state.query.trim().toLowerCase();
@@ -363,7 +822,7 @@
             { id: "CONCOCT", role: "Cross-player Poison payoff", explanation: "Choose another player. Whenever their Attacks deal unblocked damage this turn, they apply 3 Poison." },
             { id: "UNDERWORLD", role: "Cross-player Doom payoff", explanation: "Whenever other players deal attack damage this turn, apply that much Doom." }
           ],
-          summary: "Choose a teammate with Concoct, then have them attack while Underworld is active. Their attacks can apply Poison through Concoct and Doom through Underworld, turning one teammate's damage into two different damage-over-time effects.",
+          summary: "Choose a teammate with Concoct, then have them attack while Underworld is active. Their attacks can apply Poison through Concoct and Doom through Underworld, turning one teammate's damage into two distinct effects: Poison causes HP loss, while Doom can defeat a creature if it reaches the creature’s remaining HP.",
           requirements: [
             "Concoct's owner must choose the player whose attacks will trigger its effect.",
             "Concoct requires that player's Attacks to deal unblocked damage; blocked damage does not satisfy that condition.",
@@ -420,8 +879,8 @@
           const count = pathwayCounts.get(card.id);
           return '<button class="pathway-card-button" type="button" data-card-id="' + safeText(card.id) +
             '" aria-label="Show ' + safeText(count) + ' researched pathways involving ' + safeText(card.name) +
-            '"><strong>' + safeText(card.name) + '</strong><small>' + safeText(characterName(card.color)) +
-            ' · ' + count + (count === 1 ? ' pathway' : ' pathways') + '</small></button>';
+            '" data-character="' + characterTheme(card) + '">' + cardArtwork(card) + '<span class="directory-text"><strong>' + safeText(card.name) + '</strong><small>' + safeText(characterName(card.color)) +
+            ' · ' + count + (count === 1 ? ' pathway' : ' pathways') + '</small></span></button>';
         }).join("");
         grid.addEventListener("click", event => {
           const button = event.target.closest("button[data-card-id]");
@@ -448,10 +907,12 @@
         const steps = pathway.roles.map((step, index) => {
           const card = state.cards.find(c => c.id === step.id);
           if (!card) return "";
-          return '<div class="path-step"><div class="path-step-head"><span class="path-number">' + (index + 1) +
+          return '<div class="path-step" data-character="' + characterTheme(card) + '">' + cardArtwork(card) +
+            '<div><div class="path-step-head"><span class="path-number">' + (index + 1) +
             '</span><div><strong>' + safeText(card.name) + '</strong><span class="path-role">' + safeText(step.role) +
-            '</span></div></div><p>' + safeText(card.description || "No description supplied.") +
-            '</p><p class="path-explain">' + safeText(step.explanation) + '</p></div>';
+            ' · ' + safeText(characterName(card.color)) + '</span></div></div><p>' + safeText(descriptionText(card.description) || "No description supplied.") +
+            '</p>' + describeMechanics(card, card.description) +
+            '<p class="path-explain">' + safeText(step.explanation) + '</p></div></div>';
         }).join("");
         const requirements = pathway.requirements.map(item => '<li>' + safeText(item) + '</li>').join("");
         return '<article class="pathway"><div class="pathway-top"><div><div class="path-kicker">INTERACTION PATHWAY</div><h3>' +
