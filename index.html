@@ -262,25 +262,25 @@
       const SYNERGY_RULES = [
         {
           id: "shiv", label: "Shivs", strength: "Strong",
-          supplies: c => /add\\s+\\d*\\s*(?:in[kt]y\\s+)?shivs?|add shivs? into/i.test(c.description || ""),
+          supplies: c => /add\s+\d*\s*(?:in[kt]y\s+)?shivs?|add shivs? into/i.test(c.description || ""),
           benefits: c => (c.tags || []).includes("Shiv") || /shivs? (?:deal|now hit|gain retain)|first shiv/i.test(c.description || ""),
           explanation: "One card creates or is a Shiv, while the other improves or interacts with Shivs."
         },
         {
           id: "poison", label: "Poison", strength: "Strong",
-          supplies: c => /apply\\s+\\d+\\s+poison|apply poison|poison to (?:all|a|random)/i.test(c.description || ""),
+          supplies: c => /apply\s+\d+\s+poison|apply poison|poison to (?:all|a|random)/i.test(c.description || ""),
           benefits: c => /poison is triggered|if the enemy has poison|if an enemy has poison|block equal to poison|poison on all enemies/i.test(c.description || ""),
           explanation: "One card applies Poison; the other gains an extra effect when Poison is present or triggers."
         },
         {
           id: "exhaust", label: "Exhaust", strength: "Strong",
-          supplies: c => (c.keywords || []).includes("Exhaust") || /exhaust (?:your|all|\\d|a |an )|whenever .* is exhausted/i.test(c.description || ""),
+          supplies: c => (c.keywords || []).includes("Exhaust") || /exhaust (?:your|all|\d|a |an )|whenever .* is exhausted/i.test(c.description || ""),
           benefits: c => /whenever .* is exhausted|whenever a card is exhausted|for each card exhausted|cards? in your exhaust pile|exhaust pile/i.test(c.description || ""),
           explanation: "Playing or using the first card contributes to Exhaust interactions that the second card rewards."
         },
         {
           id: "discard", label: "Discard", strength: "Moderate",
-          supplies: c => /discard (?:your|\\d|a |an |all|up to)|discard pile/i.test(c.description || ""),
+          supplies: c => /discard (?:your|\d|a |an |all|up to)|discard pile/i.test(c.description || ""),
           benefits: c => (c.keywords || []).includes("Sly") || /for each card discarded|whenever .* discarded|each card you discard/i.test(c.description || ""),
           explanation: "One card discards cards; the other can turn discarding into value or has the Sly keyword."
         },
@@ -299,30 +299,30 @@
         {
           id: "zero-cost", label: "Zero-cost cards", strength: "Strong",
           supplies: c => Number(c.cost) === 0,
-          benefits: c => /0\\s*(?:\\[e\\]|energy) cards|cards? that cost 0|cost 0\\s*(?:\\[e\\]|energy)/i.test(c.description || ""),
+          benefits: c => /0\s*(?:\[e\]|energy) cards|cards? that cost 0|cost 0\s*(?:\[e\]|energy)/i.test(c.description || ""),
           explanation: "One card costs zero energy and can be retrieved or specifically used by the other card."
         },
         {
           id: "vulnerable", label: "Vulnerable", strength: "Situational",
-          supplies: c => /apply \\d*\\s*vulnerable|apply vulnerable/i.test(c.description || ""),
+          supplies: c => /apply \d*\s*vulnerable|apply vulnerable/i.test(c.description || ""),
           benefits: c => /vulnerable enemies|if the enemy is vulnerable|for each vulnerable|vulnerable.*(?:additional|twice|effective)/i.test(c.description || ""),
           explanation: "One card applies Vulnerable; the other specifically rewards attacking or interacting with Vulnerable enemies."
         },
         {
           id: "draw", label: "Card draw", strength: "Moderate",
-          supplies: c => /draw \\d+ cards?|draw cards until|draw until|draw \\d+ additional card/i.test(c.description || ""),
-          benefits: c => /whenever you draw|for each card drawn|every \\d+ cards? you draw|cards drawn (?:this|during)/i.test(c.description || ""),
+          supplies: c => /draw \d+ cards?|draw cards until|draw until|draw \d+ additional card/i.test(c.description || ""),
+          benefits: c => /whenever you draw|for each card drawn|every \d+ cards? you draw|cards drawn (?:this|during)/i.test(c.description || ""),
           explanation: "One card increases card draw, while the other gains value from cards being drawn."
         },
         {
           id: "block", label: "Block", strength: "Moderate",
-          supplies: c => /gain \\d+ block|gain block|block equal to/i.test(c.description || ""),
+          supplies: c => /gain \d+ block|gain block|block equal to/i.test(c.description || ""),
           benefits: c => /block is not removed|double your block|double the amount|equal to your block|whenever you gain block|block from cards|for each .*block/i.test(c.description || ""),
           explanation: "One card supplies Block; the other preserves, doubles, reflects, or otherwise uses Block."
         },
         {
           id: "orb", label: "Orbs", strength: "Strong",
-          supplies: c => /channel \\d*\\s*(?:lightning|frost|dark|plasma|glass)|channel .*orb|gain \\d+ orb slots?/i.test(c.description || ""),
+          supplies: c => /channel \d*\s*(?:lightning|frost|dark|plasma|glass)|channel .*orb|gain \d+ orb slots?/i.test(c.description || ""),
           benefits: c => /unique orb|each channeled orb|evoke .*orb|orbs? you have|orb slots?/i.test(c.description || ""),
           explanation: "One card channels or enables Orbs; the other scales with, evokes, or counts Orbs."
         },
@@ -334,7 +334,7 @@
         },
         {
           id: "status", label: "Status cards", strength: "Strong",
-          supplies: c => /add .*\\b(?:wound|burn|dazed|void|status)\\b|create a status/i.test(c.description || ""),
+          supplies: c => /add .*\b(?:wound|burn|dazed|void|status)\b|create a status/i.test(c.description || ""),
           benefits: c => /whenever you create a status|status cards|exhaust all your status/i.test(c.description || ""),
           explanation: "One card creates a Status; the other explicitly rewards or uses Status creation."
         },
@@ -346,7 +346,7 @@
         },
         {
           id: "summon", label: "Summoning and Osty", strength: "Situational",
-          supplies: c => /summon \\d+|summon x/i.test(c.description || ""),
+          supplies: c => /summon \d+|summon x/i.test(c.description || ""),
           benefits: c => /if osty is alive|whenever osty|osty loses hp|osty heals|osty deals/i.test(c.description || ""),
           explanation: "One card builds Summon/Osty support, while the other explicitly refers to Osty or his actions."
         }
