@@ -342,7 +342,7 @@
   ],
   [
     "Poison",
-    "A poisoned creature loses HP equal to its Poison amount when Poison triggers. Each trigger reduces Poison by 1."
+    "A poisoned creature loses HP equal to its Poison amount each turn, and loses 1 Poison per trigger. Check the in-game tooltip for the trigger timing."
   ],
   [
     "Doom",
@@ -657,8 +657,8 @@
 
       function descriptionText(text) {
         return String(text || "")
-          .replace(/\b(\d+|X)\s+\[E\]/g, "$1 Energy")
-          .replace(/\b(\d+|X)\s+\[S\]/g, "$1 Stars")
+          .replace(/\b(\d+|X)\s*\[E\]/g, "$1 Energy")
+          .replace(/\b(\d+|X)\s*\[S\]/g, "$1 Stars")
           .replace(/(?:\[E\])+/g, s => (s.length / 3) + " Energy")
           .replace(/(?:\[S\])+/g, s => (s.length / 3) + (s.length === 3 ? " Star" : " Stars"));
       }
@@ -737,7 +737,7 @@
           return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || String(a).localeCompare(String(b));
         });
         addOptions(el.rarity, rarities);
-        addOptions(el.cost, unique("cost").sort((a,b) => Number(a)-Number(b)), v => v + (Number(v) === 1 ? " energy" : " energy"));
+        addOptions(el.cost, unique("cost").sort((a,b) => Number(a)-Number(b)), v => Number(v) === -1 ? "X energy" : v + " energy");
       }
       function bindControls() {
         el.search.addEventListener("input", () => { state.query = el.search.value; applyFilters(); });
