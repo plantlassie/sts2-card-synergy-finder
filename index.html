@@ -72,6 +72,25 @@
     .synergy-result p { margin: 7px 0 0; font-size: 13px; line-height: 1.5; color: #d5d6dd; }
     .synergy-result .meta { margin: 7px 0 0; }
     .synergy-direction { color: var(--muted); font-size: 11px; }
+    .pathway { border: 1px solid var(--border); background: #1d202b; border-radius: 10px; padding: 16px; }
+    .pathway-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+    .pathway h3 { margin: 4px 0 0; font-size: 17px; }
+    .path-kicker { color: var(--accent); font-size: 10px; letter-spacing: 1.4px; font-weight: 750; }
+    .confidence { flex: 0 0 auto; border: 1px solid #8b754e; color: #e6c48f; border-radius: 20px; padding: 4px 9px; font-size: 11px; }
+    .path-summary { color: #e2e1e7; font-size: 14px; line-height: 1.55; }
+    .path-steps { display: grid; gap: 9px; margin: 14px 0; }
+    .path-step { border: 1px solid var(--border); background: var(--panel); border-radius: 8px; padding: 12px; }
+    .path-step-head { display: flex; gap: 10px; align-items: center; }
+    .path-number { display: grid; place-items: center; flex: 0 0 25px; height: 25px; border-radius: 50%; background: var(--panel2); color: var(--accent); font-weight: 750; }
+    .path-role { display: block; color: var(--accent); font-size: 11px; margin-top: 2px; }
+    .path-step p { font-size: 13px; line-height: 1.5; margin: 9px 0 0; }
+    .path-step .path-explain { color: var(--muted); }
+    .path-more { border-top: 1px solid var(--border); padding-top: 12px; font-size: 13px; }
+    .path-more summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+    .path-more li { margin: 7px 0; line-height: 1.45; }
+    .path-more p { line-height: 1.5; }
+    .path-card-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 11px; }
+
     .notice { margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.5; }
     @media (max-width: 850px) { .search-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .search-row .search-field { grid-column: 1 / -1; } }
     @media (max-width: 520px) { header { padding: 22px; } main { margin-top: 22px; } .search-row { grid-template-columns: 1fr 1fr; gap: 11px; } .search-row .search-field { grid-column: 1 / -1; } .cards { grid-template-columns: 1fr; } }
@@ -109,14 +128,14 @@
 
     <section class="panel synergy-panel" aria-label="Card synergy finder">
       <h2>Find card synergies</h2>
-      <p class="muted">Choose a card to find other cards that support it or benefit from what it does. Results include cross-character combinations.</p>
+      <p class="muted">Choose a card to explore researched interaction pathways: what starts the interaction, what enables it, and what payoff it can create.</p>
       <label for="synergy-card">Choose a card</label>
       <input id="synergy-card" type="search" list="card-options" placeholder="Start typing a card name…" autocomplete="off">
       <datalist id="card-options"></datalist>
       <div id="synergy-results" aria-live="polite">
         <div class="empty">Load the catalogue, then choose a card to explore its possible synergies.</div>
       </div>
-      <p class="notice">These are automatically inferred matches based on card text, tags, and keywords—not confirmed optimal combinations. The explanation shows the mechanic that connects each pair. Group patterns include the selected card plus at least two related cards. They are automatically inferred and still need manual verification; they are not optimized deck recommendations.</p>
+      <p class="notice">The finder currently shows only pathways with an explicit chain of card-text interactions. “Mechanically plausible” means the listed text supports the steps, but multiplayer timing or edge cases may still need in-game verification. A missing result does not mean a card has no synergies.</p>
     </section>
 
     <section id="results" aria-live="polite">
@@ -262,98 +281,45 @@
       const synergyOptions = document.getElementById("card-options");
       const synergyResults = document.getElementById("synergy-results");
 
-      // Each rule connects a card that supplies a mechanic with a card that benefits from it.
-      // These are conservative text/tag matches, not proof that a pair is always optimal.
-      const SYNERGY_RULES = [
+      // Interaction pathways are built from explicit card-to-card event relationships.
+      // A pathway is shown only when the source text supports each step.
+      const PATHWAYS = [
         {
-          id: "shiv", label: "Shivs", strength: "Strong",
-          supplies: c => /add\s+\d*\s*(?:in[kt]y\s+)?shivs?|add shivs? into/i.test(c.description || ""),
-          benefits: c => (c.tags || []).includes("Shiv") || /shivs? (?:deal|now hit|gain retain)|first shiv/i.test(c.description || ""),
-          explanation: "One card creates or is a Shiv, while the other improves or interacts with Shivs."
+          id: "hellraiser-soulbound-soul",
+          title: "Turn an ally's Souls into Strike-triggered attacks",
+          cardIds: ["HELLRAISER", "SOULBOUND", "SOUL"],
+          roles: [
+            { id: "HELLRAISER", role: "Payoff / trigger", explanation: "While this Power is active, whenever its owner draws a card containing “Strike”, that card is played against a random enemy." },
+            { id: "SOULBOUND", role: "Cross-player enabler", explanation: "Choose the Hellraiser owner as the ally. Whenever you create a Soul, Soulbound adds a Soul to that ally's Draw Pile." },
+            { id: "SOUL", role: "Draw event", explanation: "Playing a Soul draws 2 cards. If the Soulbound recipient is the Hellraiser owner, those draws can satisfy Hellraiser's draw trigger." }
+          ],
+          summary: "Soulbound places Souls in the Hellraiser player's Draw Pile. When that player later plays a Soul, it draws 2 cards; any drawn card containing “Strike” can then be played by Hellraiser.",
+          requirements: [
+            "The player receiving Souls from Soulbound must also have Hellraiser active.",
+            "That player's Draw Pile must contain at least one card whose text contains “Strike” when the Soul is played.",
+            "The Soul must be drawn and played by the Hellraiser owner; simply adding it to the Draw Pile does not trigger Hellraiser."
+          ],
+          confidence: "Mechanically plausible",
+          confidenceNote: "Every step is supported by the listed card text, but the exact multiplayer timing and trigger behavior should still be checked in-game."
         },
         {
-          id: "poison", label: "Poison", strength: "Strong",
-          supplies: c => /apply\s+\d+\s+poison|apply poison|poison to (?:all|a|random)/i.test(c.description || ""),
-          benefits: c => /poison is triggered|if the enemy has poison|if an enemy has poison|block equal to poison|poison on all enemies/i.test(c.description || ""),
-          explanation: "One card applies Poison; the other gains an extra effect when Poison is present or triggers."
-        },
-        {
-          id: "exhaust", label: "Exhaust", strength: "Strong",
-          supplies: c => (c.keywords || []).includes("Exhaust") || /exhaust (?:your|all|\d|a |an )|whenever .* is exhausted/i.test(c.description || ""),
-          benefits: c => /whenever .* is exhausted|whenever a card is exhausted|for each card exhausted|cards? in your exhaust pile|exhaust pile/i.test(c.description || ""),
-          explanation: "Playing or using the first card contributes to Exhaust interactions that the second card rewards."
-        },
-        {
-          id: "discard", label: "Discard", strength: "Moderate",
-          supplies: c => /discard (?:your|\d|a |an |all|up to)|discard pile/i.test(c.description || ""),
-          benefits: c => (c.keywords || []).includes("Sly") || /for each card discarded|whenever .* discarded|each card you discard/i.test(c.description || ""),
-          explanation: "One card discards cards; the other can turn discarding into value or has the Sly keyword."
-        },
-        {
-          id: "strike", label: "Strike cards", strength: "Strong",
-          supplies: c => (c.tags || []).includes("Strike"),
-          benefits: c => /cards containing.*strike|strike cards/i.test(c.description || ""),
-          explanation: "The Strike tag on one card matches an explicit bonus for cards containing Strike."
-        },
-        {
-          id: "defend", label: "Defend cards", strength: "Strong",
-          supplies: c => (c.tags || []).includes("Defend"),
-          benefits: c => /defend cards/i.test(c.description || ""),
-          explanation: "The Defend tag on one card matches an explicit bonus for Defend cards."
-        },
-        {
-          id: "zero-cost", label: "Zero-cost cards", strength: "Strong",
-          supplies: c => Number(c.cost) === 0,
-          benefits: c => /0\s*(?:\[e\]|energy) cards|cards? that cost 0|cost 0\s*(?:\[e\]|energy)/i.test(c.description || ""),
-          explanation: "One card costs zero energy and can be retrieved or specifically used by the other card."
-        },
-        {
-          id: "vulnerable", label: "Vulnerable", strength: "Situational",
-          supplies: c => /apply \d*\s*vulnerable|apply vulnerable/i.test(c.description || ""),
-          benefits: c => /vulnerable enemies|if the enemy is vulnerable|for each vulnerable|vulnerable.*(?:additional|twice|effective)/i.test(c.description || ""),
-          explanation: "One card applies Vulnerable; the other specifically rewards attacking or interacting with Vulnerable enemies."
-        },
-        {
-          id: "draw", label: "Card draw", strength: "Moderate",
-          supplies: c => /draw \d+ cards?|draw cards until|draw until|draw \d+ additional card/i.test(c.description || ""),
-          benefits: c => /whenever you draw|for each card drawn|every \d+ cards? you draw|cards drawn (?:this|during)/i.test(c.description || ""),
-          explanation: "One card increases card draw, while the other gains value from cards being drawn."
-        },
-        {
-          id: "block", label: "Block", strength: "Moderate",
-          supplies: c => /gain \d+ block|gain block|block equal to/i.test(c.description || ""),
-          benefits: c => /block is not removed|double your block|double the amount|equal to your block|whenever you gain block|block from cards|for each .*block/i.test(c.description || ""),
-          explanation: "One card supplies Block; the other preserves, doubles, reflects, or otherwise uses Block."
-        },
-        {
-          id: "orb", label: "Orbs", strength: "Strong",
-          supplies: c => /channel \d*\s*(?:lightning|frost|dark|plasma|glass)|channel .*orb|gain \d+ orb slots?/i.test(c.description || ""),
-          benefits: c => /unique orb|each channeled orb|evoke .*orb|orbs? you have|orb slots?/i.test(c.description || ""),
-          explanation: "One card channels or enables Orbs; the other scales with, evokes, or counts Orbs."
-        },
-        {
-          id: "ethereal", label: "Ethereal cards", strength: "Moderate",
-          supplies: c => (c.keywords || []).includes("Ethereal"),
-          benefits: c => /whenever you play an ethereal|draw an ethereal|ethereal cards? in your exhaust pile|ethereal card/i.test(c.description || ""),
-          explanation: "One card is Ethereal; the other explicitly interacts with Ethereal cards."
-        },
-        {
-          id: "status", label: "Status cards", strength: "Strong",
-          supplies: c => /add .*\b(?:wound|burn|dazed|void|status)\b|create a status/i.test(c.description || ""),
-          benefits: c => /whenever you create a status|status cards|exhaust all your status/i.test(c.description || ""),
-          explanation: "One card creates a Status; the other explicitly rewards or uses Status creation."
-        },
-        {
-          id: "soul", label: "Souls", strength: "Moderate",
-          supplies: c => /add .*souls? into|add a soul into|create a soul/i.test(c.description || ""),
-          benefits: c => /whenever you play a soul|for each soul in|whenever you create a soul/i.test(c.description || ""),
-          explanation: "One card creates Souls; the other explicitly interacts with playing or accumulating Souls."
-        },
-        {
-          id: "summon", label: "Summoning and Osty", strength: "Situational",
-          supplies: c => /summon \d+|summon x/i.test(c.description || ""),
-          benefits: c => /if osty is alive|whenever osty|osty loses hp|osty heals|osty deals/i.test(c.description || ""),
-          explanation: "One card builds Summon/Osty support, while the other explicitly refers to Osty or his actions."
+          id: "soulbound-soul-payoffs",
+          title: "Give an ally repeatable Soul-triggered effects",
+          cardIds: ["SOULBOUND", "SOUL", "DEVOUR_LIFE", "HAUNT"],
+          roles: [
+            { id: "SOULBOUND", role: "Cross-player enabler", explanation: "Whenever you create a Soul, add a Soul to the chosen ally's Draw Pile." },
+            { id: "SOUL", role: "Triggering card", explanation: "Playing a Soul draws 2 cards." },
+            { id: "DEVOUR_LIFE", role: "Payoff", explanation: "Whenever you play a Soul, Summon 1." },
+            { id: "HAUNT", role: "Payoff", explanation: "Whenever you play a Soul, a random enemy loses 7 HP." }
+          ],
+          summary: "Soulbound can feed Souls to an ally. If that ally has Devour Life or Haunt active, playing those Souls also triggers Summon or HP loss.",
+          requirements: [
+            "The Soulbound recipient must be the player with Devour Life and/or Haunt active.",
+            "The recipient must draw and play the Souls.",
+            "Devour Life and Haunt are separate payoffs; having both active can make one Soul play trigger both."
+          ],
+          confidence: "Mechanically plausible",
+          confidenceNote: "The card text describes a direct trigger match. Multiplayer ownership and timing should still be verified in-game."
         }
       ];
 
@@ -370,105 +336,48 @@
         return state.cards.find(c => cardLabel(c) === value) ||
           state.cards.find(c => (c.name || "").toLowerCase() === value.toLowerCase());
       }
-      function getSynergies(selected) {
-        const found = [];
-        for (const rule of SYNERGY_RULES) {
-          const selectedSupplies = rule.supplies(selected);
-          const selectedBenefits = rule.benefits(selected);
-          if (!selectedSupplies && !selectedBenefits) continue;
-          for (const other of state.cards) {
-            if (other.id === selected.id) continue;
-            const otherSupplies = rule.supplies(other);
-            const otherBenefits = rule.benefits(other);
-            let direction = "";
-            if (selectedSupplies && otherBenefits) direction = "Selected card enables this card";
-            else if (selectedBenefits && otherSupplies) direction = "This card enables the selected card";
-            if (!direction) continue;
-            const conditional = rule.strength === "Situational";
-            found.push({
-              card: other, rule,
-              direction,
-              strength: rule.strength,
-              confidence: "Likely",
-              reason: rule.explanation,
-              conditional
-            });
-          }
-        }
-        const unique = new Map();
-        for (const item of found) {
-          const key = item.card.id + "|" + item.rule.id;
-          if (!unique.has(key)) unique.set(key, item);
-        }
-        const order = { Strong: 0, Moderate: 1, Situational: 2, Indirect: 3 };
-        return [...unique.values()].sort((a,b) =>
-          (order[a.strength] - order[b.strength]) ||
-          a.card.name.localeCompare(b.card.name)
-        );
+      function pathwayMatches(pathway, selected) {
+        return pathway.cardIds.includes(selected.id);
       }
-      function getGroupSynergies(selected) {
-        const groups = [];
-        for (const rule of SYNERGY_RULES) {
-          const selectedSupplies = rule.supplies(selected);
-          const selectedBenefits = rule.benefits(selected);
-          if (!selectedSupplies && !selectedBenefits) continue;
-          const partners = state.cards.filter(other => {
-            if (other.id === selected.id) return false;
-            return (selectedSupplies && rule.benefits(other)) ||
-              (selectedBenefits && rule.supplies(other));
-          });
-          if (partners.length >= 2) {
-            groups.push({
-              rule,
-              direction: selectedSupplies ? "The selected card provides the shared mechanic" : "The selected card benefits from the shared mechanic",
-              partners
-            });
-          }
-        }
-        return groups.sort((a,b) => b.partners.length - a.partners.length);
+      function renderPathway(pathway) {
+        const available = pathway.cardIds.map(id => state.cards.find(c => c.id === id)).filter(Boolean);
+        const steps = pathway.roles.map((step, index) => {
+          const card = state.cards.find(c => c.id === step.id);
+          if (!card) return "";
+          return '<div class="path-step"><div class="path-step-head"><span class="path-number">' + (index + 1) +
+            '</span><div><strong>' + safeText(card.name) + '</strong><span class="path-role">' + safeText(step.role) +
+            '</span></div></div><p>' + safeText(card.description || "No description supplied.") +
+            '</p><p class="path-explain">' + safeText(step.explanation) + '</p></div>';
+        }).join("");
+        const requirements = pathway.requirements.map(item => '<li>' + safeText(item) + '</li>').join("");
+        return '<article class="pathway"><div class="pathway-top"><div><div class="path-kicker">INTERACTION PATHWAY</div><h3>' +
+          safeText(pathway.title) + '</h3></div><span class="confidence">' + safeText(pathway.confidence) +
+          '</span></div><p class="path-summary">' + safeText(pathway.summary) + '</p><div class="path-steps">' + steps +
+          '</div><details class="path-more"><summary>Requirements and what to verify</summary><ul>' + requirements +
+          '</ul><p class="muted">' + safeText(pathway.confidenceNote) + '</p></details><div class="path-card-list">Cards in this pathway: ' +
+          available.map(c => '<span class="tag">' + safeText(c.name) + ' · ' + safeText(characterName(c.color)) + '</span>').join("") +
+          '</div></article>';
       }
-
       function renderSynergies() {
         const selected = findSelectedCard();
         if (!synergyInput.value.trim()) {
-          synergyResults.innerHTML = '<div class="empty">Choose a card above to see pair connections and multi-card group patterns.</div>';
+          synergyResults.innerHTML = '<div class="empty">Choose a card to explore supported interaction pathways.</div>';
           return;
         }
         if (!selected) {
           synergyResults.innerHTML = '<div class="empty">Choose a card from the suggestions so the finder can identify it.</div>';
           return;
         }
-        const matches = getSynergies(selected);
-        const groupMatches = getGroupSynergies(selected);
-        if (!matches.length && !groupMatches.length) {
-          synergyResults.innerHTML = '<div class="empty">No matches found by the current rules for <strong>' + safeText(selected.name) + '</strong>. This does not mean the card has no synergies; the rule set is still being expanded.</div>';
+        const matches = PATHWAYS.filter(pathway => pathwayMatches(pathway, selected));
+        if (!matches.length) {
+          synergyResults.innerHTML = '<div class="empty"><strong>No researched pathway is currently listed for ' +
+            safeText(selected.name) + '.</strong><p>This is not evidence that the card has no synergies. The finder is deliberately withholding weak keyword-only matches while its interaction library is built out.</p></div>';
           return;
         }
-        const groups = ["Strong", "Moderate", "Situational", "Indirect"];
-        let output = '<p class="count">' + matches.length + ' possible pair connections and ' + groupMatches.length + ' group patterns for <strong>' + safeText(selected.name) + '</strong></p>';
-        for (const strength of groups) {
-          const items = matches.filter(m => m.strength === strength);
-          if (!items.length) continue;
-          output += '<div class="synergy-group"><h3>' + strength + ' connections</h3>';
-          for (const item of items) {
-            output += '<article class="synergy-result"><h4>' + safeText(item.card.name) + ' <span class="subtle">(' + safeText(characterName(item.card.color)) + ')</span></h4>' +
-              '<div class="synergy-direction">' + safeText(item.direction) + ' · ' + safeText(item.rule.label) +
-              ' · Confidence: ' + safeText(item.confidence) + '</div><p>' + safeText(item.reason) + '</p></article>';
-          }
-          output += '</div>';
-        }
-        if (groupMatches.length) {
-          output += '<div class="synergy-group"><h3>Multi-card group combinations</h3><p class="muted">Each group includes the selected card plus at least two cards connected by the same mechanic. These are possible shared-engine groupings, not guaranteed optimized decks.</p>';
-          for (const group of groupMatches) {
-            output += '<article class="group-combo"><h4>' + safeText(group.rule.label) + ' group · ' + (group.partners.length + 1) + ' cards</h4>' +
-              '<div class="synergy-direction">' + safeText(group.direction) + ' · Strength: ' + safeText(group.rule.strength) + ' · Confidence: Likely</div>' +
-              '<div class="group-members"><span class="tag">' + safeText(selected.name) + ' (' + safeText(characterName(selected.color)) + ')</span>' +
-              group.partners.map(card => '<span class="tag">' + safeText(card.name) + ' (' + safeText(characterName(card.color)) + ')</span>').join('') +
-              '</div><p>' + safeText(group.rule.explanation) + ' This group brings multiple cards into the same mechanic, which may make that strategy more consistent.</p></article>';
-          }
-          output += '</div>';
-        }
-        synergyResults.innerHTML = output;
+        synergyResults.innerHTML = '<p class="count">' + matches.length + ' researched pathway' +
+          (matches.length === 1 ? '' : 's') + ' involving <strong>' + safeText(selected.name) +
+          '</strong>. Open “Requirements and what to verify” to see the conditions.</p>' +
+          matches.map(renderPathway).join("");
       }
 
       async function loadCards() {
