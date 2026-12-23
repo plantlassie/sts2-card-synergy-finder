@@ -319,25 +319,6 @@
           confidenceNote: "Every step is supported by the listed card text, but the exact multiplayer timing and trigger behavior should still be checked in-game."
         },
         {
-          id: "soulbound-soul-payoffs",
-          title: "Give an ally repeatable Soul-triggered effects",
-          cardIds: ["SOULBOUND", "SOUL", "DEVOUR_LIFE", "HAUNT"],
-          roles: [
-            { id: "SOULBOUND", role: "Cross-player enabler", explanation: "Whenever you create a Soul, add a Soul to the chosen ally's Draw Pile." },
-            { id: "SOUL", role: "Triggering card", explanation: "Playing a Soul draws 2 cards." },
-            { id: "DEVOUR_LIFE", role: "Payoff", explanation: "Whenever you play a Soul, Summon 1." },
-            { id: "HAUNT", role: "Payoff", explanation: "Whenever you play a Soul, a random enemy loses 7 HP." }
-          ],
-          summary: "Soulbound can feed Souls to an ally. If that ally has Devour Life or Haunt active, playing those Souls also triggers Summon or HP loss.",
-          requirements: [
-            "The Soulbound recipient must be the player with Devour Life and/or Haunt active.",
-            "The recipient must draw and play the Souls.",
-            "Devour Life and Haunt are separate payoffs; having both active can make one Soul play trigger both."
-          ],
-          confidence: "Mechanically plausible",
-          confidenceNote: "The card text describes a direct trigger match. Multiplayer ownership and timing should still be verified in-game."
-        },
-        {
           id: "team-attacks-feed-three-effects",
           title: "Coordinate team attacks for Doom, Block, and bonus damage",
           cardIds: ["GANG_UP", "SNEAKY", "UNDERWORLD"],
