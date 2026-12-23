@@ -357,6 +357,46 @@
           confidence: "Mechanically plausible",
           confidenceNote: "Both card texts explicitly establish the Forge event and the ally-wide effect. How Forge progress is tracked for each ally should be confirmed in-game."
         }
+        ,
+        {
+          id: "teammate-attacks-poison-and-doom",
+          title: "Turn a teammate's attacks into Poison and Doom",
+          cardIds: ["CONCOCT", "UNDERWORLD"],
+          roles: [
+            { id: "CONCOCT", role: "Cross-player Poison payoff", explanation: "Choose another player. Whenever their Attacks deal unblocked damage this turn, they apply 3 Poison." },
+            { id: "UNDERWORLD", role: "Cross-player Doom payoff", explanation: "Whenever other players deal attack damage this turn, apply that much Doom." }
+          ],
+          summary: "Choose a teammate with Concoct, then have them attack while Underworld is active. Their attacks can apply Poison through Concoct and Doom through Underworld, turning one teammate's damage into two different damage-over-time effects.",
+          requirements: [
+            "Concoct's owner must choose the player whose attacks will trigger its effect.",
+            "Concoct requires that player's Attacks to deal unblocked damage; blocked damage does not satisfy that condition.",
+            "Underworld must be active for the other player's attack damage to trigger its Doom effect.",
+            "The Poison and Doom effects have different conditions and amounts: Concoct applies 3 Poison per qualifying Attack, while Underworld applies Doom based on attack damage dealt."
+          ],
+          confidence: "Mechanically plausible",
+          confidenceNote: "Both descriptions explicitly reference another player's attacks. The exact interaction between the two effects, including timing and damage accounting, should still be verified in-game."
+        },
+        {
+          id: "hp-loss-inferno-rupture",
+          title: "Turn self-inflicted HP loss into area damage and Strength",
+          cardIds: ["INFERNO", "RUPTURE", "BLOODLETTING", "HEMOKINESIS", "OFFERING"],
+          roles: [
+            { id: "INFERNO", role: "Area-damage payoff", explanation: "Whenever you lose HP on your turn, deal 6 damage to ALL enemies." },
+            { id: "RUPTURE", role: "Strength payoff", explanation: "Whenever you lose HP on your turn, gain 1 Strength." },
+            { id: "BLOODLETTING", role: "HP-loss enabler", explanation: "Lose 3 HP to gain 2 Energy." },
+            { id: "HEMOKINESIS", role: "HP-loss and attack enabler", explanation: "Lose 2 HP, then deal 15 damage." },
+            { id: "OFFERING", role: "HP-loss and resource enabler", explanation: "Lose 6 HP, gain 2 Energy, and draw 3 cards." }
+          ],
+          summary: "When Inferno and Rupture are both active, a qualifying HP-loss event on your turn can deal 6 damage to every enemy and grant 1 Strength. Bloodletting, Hemokinesis, and Offering each provide an explicit way to lose HP while gaining another benefit.",
+          requirements: [
+            "Inferno and Rupture must both be active when the HP loss occurs.",
+            "The HP loss must occur on your own turn; HP loss outside your turn does not meet the wording of these triggers.",
+            "The listed enabler cards explicitly make you lose HP, but check whether a given effect is prevented or modified before assuming the triggers occur.",
+            "This pathway does not claim that HP lost to enemy attacks or every form of damage counts as HP loss for these effects."
+          ],
+          confidence: "Mechanically plausible",
+          confidenceNote: "The trigger and enabler wording forms a direct card-text chain. The game’s exact handling of costs, prevented HP loss, and trigger ordering should still be tested."
+        }
       ];
 
       function cardLabel(card) {
