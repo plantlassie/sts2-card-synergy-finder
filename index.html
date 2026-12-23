@@ -320,6 +320,42 @@
           ],
           confidence: "Mechanically plausible",
           confidenceNote: "The card text describes a direct trigger match. Multiplayer ownership and timing should still be verified in-game."
+        },
+        {
+          id: "team-attacks-feed-three-effects",
+          title: "Coordinate team attacks for Doom, Block, and bonus damage",
+          cardIds: ["GANG_UP", "SNEAKY", "UNDERWORLD"],
+          roles: [
+            { id: "GANG_UP", role: "Teamwork payoff", explanation: "Deals 5 additional damage for each time another player has attacked the target this turn." },
+            { id: "SNEAKY", role: "Defensive payoff", explanation: "Whenever another player attacks an enemy, gain 1 Block." },
+            { id: "UNDERWORLD", role: "Damage-to-Doom conversion", explanation: "Whenever other players deal attack damage this turn, apply that much Doom." }
+          ],
+          summary: "A teammate's attacks can advance three different effects: they increase Gang Up's damage against that enemy, give the Sneaky owner Block, and let the Underworld owner apply Doom based on the attack damage dealt.",
+          requirements: [
+            "Gang Up must target the same enemy that the other player attacked earlier that turn.",
+            "Sneaky and Underworld must be active / played for their stated duration when the teammate attacks.",
+            "The Sneaky and Underworld effects are separate benefits; they do not require Gang Up to be in the deck.",
+            "Underworld's Doom amount is based on attack damage actually dealt, so enemy defenses and damage modifiers may affect the result."
+          ],
+          confidence: "Mechanically plausible",
+          confidenceNote: "The three card descriptions explicitly refer to other players' attacks. Exact multiplayer trigger ordering and damage accounting still need in-game testing."
+        },
+        {
+          id: "furnace-team-forge",
+          title: "Make one player's Forge trigger benefit the whole team",
+          cardIds: ["FURNACE", "HAMMER_TIME"],
+          roles: [
+            { id: "FURNACE", role: "Repeatable Forge source", explanation: "At the start of your turn, Forge 5." },
+            { id: "HAMMER_TIME", role: "Team-wide multiplier", explanation: "Whenever you Forge, all allies Forge as well." }
+          ],
+          summary: "Furnace supplies a recurring Forge event. With Hammer Time active, that Forge event also makes every ally Forge, spreading the benefit beyond the Regent who owns the Power.",
+          requirements: [
+            "Furnace and Hammer Time must be active for the start-of-turn Forge event.",
+            "Hammer Time's owner must be the player who is Forging for the team-wide effect to apply.",
+            "This is a team-wide Forge engine, not a claim that every ally receives a separate Furnace Power."
+          ],
+          confidence: "Mechanically plausible",
+          confidenceNote: "Both card texts explicitly establish the Forge event and the ally-wide effect. How Forge progress is tracked for each ally should be confirmed in-game."
         }
       ];
 
