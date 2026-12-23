@@ -1,191 +1,266 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#171923">
+  <meta name="description" content="Search and explore Slay the Spire 2 cards.">
   <title>STS2 Card Synergy Finder</title>
   <style>
     :root {
-      --bg: #171923;
-      --panel: #222633;
-      --panel2: #2b3040;
-      --text: #f1f0ed;
-      --muted: #a5a9b8;
-      --accent: #d5a66d;
-      --border: #3b4050;
+      color-scheme: dark;
+      --bg: #171923; --panel: #222633; --panel2: #2b3040;
+      --text: #f1f0ed; --muted: #a5a9b8; --accent: #d5a66d;
+      --border: #3b4050; --focus: #e7bd86;
     }
-
     * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, sans-serif;
-      min-height: 100vh;
-    }
-
-    header {
-      padding: 24px 6%;
-      border-bottom: 1px solid var(--border);
-      background: #1d202c;
-    }
-
-    .brand {
-      color: var(--accent);
-      font-size: 13px;
-      letter-spacing: 2px;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-
-    h1 {
-      margin: 10px 0 6px;
-      font-size: clamp(25px, 4vw, 38px);
-    }
-
-    header p, .muted { color: var(--muted); }
-
-    main {
-      max-width: 1100px;
-      margin: 35px auto;
-      padding: 0 22px;
-    }
-
-    .intro { margin-bottom: 28px; }
-
-    .search-panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 22px;
-    }
-
-    label {
-      display: block;
-      font-size: 13px;
-      margin-bottom: 8px;
-      color: var(--muted);
-    }
-
-    input, select {
-      width: 100%;
-      padding: 13px;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      font: inherit;
-    }
-
-    .filters {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-top: 18px;
-    }
-
-    .results {
-      margin-top: 28px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 28px;
-      text-align: center;
-    }
-
-    .symbol {
-      font-size: 38px;
-      color: var(--accent);
-    }
-
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+    header { padding: 25px max(22px, calc((100% - 1180px)/2)); border-bottom: 1px solid var(--border); background: #1d202c; }
+    .brand { color: var(--accent); font-size: 12px; letter-spacing: 2px; font-weight: 750; text-transform: uppercase; }
+    h1 { margin: 8px 0 5px; font-size: clamp(26px, 4vw, 38px); }
+    header p, .muted, .subtle { color: var(--muted); }
+    header p { margin: 0; }
+    main { max-width: 1180px; margin: 30px auto 50px; padding: 0 22px; }
+    .intro { margin-bottom: 22px; }
+    .intro h2 { margin-bottom: 5px; }
+    .intro p { margin-top: 0; }
     h2 { font-size: 20px; }
-
-    .status {
-      display: inline-block;
-      margin-top: 12px;
-      padding: 7px 12px;
-      border-radius: 20px;
-      background: #353345;
-      color: #d5b8e8;
-      font-size: 12px;
-    }
-
-    footer {
-      text-align: center;
-      padding: 30px 15px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    @media (max-width: 650px) {
-      .filters { grid-template-columns: 1fr; }
-      main { margin-top: 24px; }
-    }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .search-row { display: grid; grid-template-columns: minmax(220px, 1.5fr) repeat(4, minmax(120px, 1fr)); gap: 13px; align-items: end; }
+    label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 12px; font-weight: 650; }
+    input, select, button { font: inherit; }
+    input, select { width: 100%; min-height: 43px; padding: 10px 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 7px; }
+    input:focus, select:focus, button:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 19px 0 13px; flex-wrap: wrap; }
+    .count { color: var(--muted); font-size: 13px; }
+    .reset { background: transparent; color: var(--accent); border: 1px solid var(--border); padding: 8px 12px; border-radius: 7px; cursor: pointer; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 12px; }
+    .card { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .card summary { list-style: none; padding: 15px; cursor: pointer; }
+    .card summary::-webkit-details-marker { display: none; }
+    .card summary:hover { background: var(--panel2); }
+    .card-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .card h3 { margin: 0; font-size: 16px; }
+    .cost { flex: 0 0 auto; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #3b4050; color: #fff; font-weight: 750; font-size: 13px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .tag { display: inline-block; border: 1px solid var(--border); color: var(--muted); border-radius: 20px; padding: 3px 8px; font-size: 11px; }
+    .desc { color: #dedee4; font-size: 13px; line-height: 1.5; white-space: pre-line; margin: 8px 0 0; }
+    .details { border-top: 1px solid var(--border); padding: 14px 15px 16px; background: #1d202b; }
+    .details h4 { margin: 0 0 7px; color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .7px; }
+    .details p { margin: 0 0 13px; font-size: 13px; line-height: 1.5; white-space: pre-line; }
+    .details p:last-child { margin-bottom: 0; }
+    .empty, .error { padding: 34px 18px; text-align: center; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+    .error { color: #f0b6a9; }
+    .loading { display: flex; align-items: center; gap: 12px; padding: 25px 5px; color: var(--muted); }
+    .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    footer { text-align: center; padding: 22px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
+    footer a { color: var(--accent); }
+    .notice { margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    @media (max-width: 850px) { .search-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .search-row .search-field { grid-column: 1 / -1; } }
+    @media (max-width: 520px) { header { padding: 22px; } main { margin-top: 22px; } .search-row { grid-template-columns: 1fr 1fr; gap: 11px; } .search-row .search-field { grid-column: 1 / -1; } .cards { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">Community Card Reference</div>
     <h1>Card Synergy Finder</h1>
-    <p>Explore cards. Discover interactions. Find new possibilities.</p>
+    <p>Explore Slay the Spire 2 cards and their mechanics.</p>
   </header>
 
   <main>
     <section class="intro">
-      <h2>Explore the cards</h2>
-      <p class="muted">
-        Search the Slay the Spire 2 card catalogue
-        and explore potential combinations.
-      </p>
+      <h2>Card catalogue</h2>
+      <p class="muted">Search card names, descriptions, and keywords. Narrow the results by character, type, rarity, or energy cost.</p>
     </section>
 
-    <section class="search-panel">
-      <label for="search">Search cards</label>
-      <input
-        id="search"
-        type="search"
-        placeholder="Search by card name or description..."
-        disabled
-      >
-
-      <div class="filters">
-        <div>
-          <label for="character">Character</label>
-          <select id="character" disabled>
-            <option>All characters</option>
-          </select>
+    <section class="panel" aria-label="Card search and filters">
+      <div class="search-row">
+        <div class="search-field">
+          <label for="search">Search cards</label>
+          <input id="search" type="search" placeholder="Name, description, keyword…" autocomplete="off">
         </div>
-        <div>
-          <label for="type">Card type</label>
-          <select id="type" disabled>
-            <option>All card types</option>
-          </select>
-        </div>
-        <div>
-          <label for="rarity">Rarity</label>
-          <select id="rarity" disabled>
-            <option>All rarities</option>
-          </select>
-        </div>
+        <div><label for="character">Character</label><select id="character"><option value="">All characters</option></select></div>
+        <div><label for="type">Card type</label><select id="type"><option value="">All types</option></select></div>
+        <div><label for="rarity">Rarity</label><select id="rarity"><option value="">All rarities</option></select></div>
+        <div><label for="cost">Energy cost</label><select id="cost"><option value="">Any cost</option></select></div>
+      </div>
+      <div class="toolbar">
+        <div id="count" class="count" aria-live="polite">Loading card catalogue…</div>
+        <button class="reset" id="reset" type="button">Clear filters</button>
       </div>
     </section>
 
-    <section class="results">
-      <div class="symbol">✧</div>
-      <h2>Your card catalogue will appear here</h2>
-      <p class="muted">
-        We're preparing the connection to a verified
-        Slay the Spire 2 card database.
-      </p>
-      <span class="status">Catalogue setup in progress</span>
+    <section id="results" aria-live="polite">
+      <div class="loading"><span class="spinner" aria-hidden="true"></span>Loading cards from Spire Archive…</div>
     </section>
+    <p class="notice">Card data is retrieved live from <a href="https://spire-archive.com" target="_blank" rel="noopener noreferrer">Spire Archive</a>. This is an independent community project and is not affiliated with Mega Crit. Card information may change as the game is updated.</p>
   </main>
 
   <footer>
     An independent community project. Not affiliated with Mega Crit.
+    <br>Card data source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
+
+  <script>
+    (() => {
+      "use strict";
+      const API = "https://spire-archive.com/api/sts2/cards";
+      const CHARACTER_NAMES = {
+        ironclad: "Ironclad", silent: "Silent", defect: "Defect",
+        regent: "Regent", necrobinder: "Necrobinder",
+        colorless: "Colorless", event: "Event / special"
+      };
+      const state = { cards: [], filtered: [], query: "", character: "", type: "", rarity: "", cost: "" };
+      const el = {
+        search: document.getElementById("search"),
+        character: document.getElementById("character"),
+        type: document.getElementById("type"),
+        rarity: document.getElementById("rarity"),
+        cost: document.getElementById("cost"),
+        count: document.getElementById("count"),
+        results: document.getElementById("results"),
+        reset: document.getElementById("reset")
+      };
+
+      function safeText(value) {
+        return String(value ?? "").replace(/[&<>"']/g, ch => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[ch]);
+      }
+      function titleCase(value) {
+        return String(value ?? "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      }
+      function characterName(color) {
+        return CHARACTER_NAMES[String(color ?? "").toLowerCase()] || titleCase(color) || "Unknown";
+      }
+      function addOptions(select, values, labelFn = v => v) {
+        values.forEach(value => {
+          const option = document.createElement("option");
+          option.value = String(value);
+          option.textContent = labelFn(value);
+          select.appendChild(option);
+        });
+      }
+      function upgradeSummary(card) {
+        const upgrade = card.upgrade;
+        if (!upgrade || typeof upgrade !== "object" || !Object.keys(upgrade).length) return "";
+        const parts = [];
+        for (const [key, value] of Object.entries(upgrade)) {
+          if (key === "description") {
+            parts.push(String(value));
+          } else if (key === "add_keywords" && Array.isArray(value)) {
+            parts.push("Adds keyword: " + value.join(", "));
+          } else if (key === "remove_keywords" && Array.isArray(value)) {
+            parts.push("Removes keyword: " + value.join(", "));
+          } else if (typeof value === "number") {
+            parts.push(titleCase(key) + ": " + (value > 0 ? "+" : "") + value);
+          } else if (Array.isArray(value)) {
+            parts.push(titleCase(key) + ": " + value.join(", "));
+          } else if (typeof value === "string") {
+            parts.push(titleCase(key) + ": " + value);
+          }
+        }
+        return parts.join("\n");
+      }
+      function renderCard(card) {
+        const keywords = Array.isArray(card.keywords) ? card.keywords : [];
+        const tags = Array.isArray(card.tags) ? card.tags : [];
+        const meta = [
+          characterName(card.color), card.type || "Unknown type",
+          card.rarity || "Unknown rarity", ...keywords
+        ];
+        const badges = meta.map(item => '<span class="tag">' + safeText(item) + '</span>').join("");
+        const tagLine = tags.length ? '<p class="subtle" style="font-size:11px;margin:8px 0 0">Tags: ' + safeText(tags.join(", ")) + '</p>' : "";
+        const upgrade = upgradeSummary(card);
+        const upgradeBlock = upgrade
+          ? '<div class="details"><h4>Upgrade information</h4><p>' + safeText(upgrade) + '</p></div>'
+          : '<div class="details"><p class="subtle">No upgrade details supplied in the source data.</p></div>';
+        return '<details class="card"><summary><div class="card-top"><h3>' + safeText(card.name || card.id) +
+          '</h3><span class="cost" aria-label="Cost ' + safeText(card.cost) + '">' +
+          safeText(card.cost == null ? "?" : card.cost) + '</span></div><div class="meta">' + badges +
+          '</div><p class="desc">' + safeText(card.description || "No description supplied.") +
+          '</p>' + tagLine + '</summary>' + upgradeBlock + '</details>';
+      }
+      function applyFilters() {
+        const q = state.query.trim().toLowerCase();
+        state.filtered = state.cards.filter(card => {
+          const searchable = [
+            card.name, card.id, card.description, ...(card.keywords || []), ...(card.tags || [])
+          ].join(" ").toLowerCase();
+          return (!q || searchable.includes(q)) &&
+            (!state.character || String(card.color) === state.character) &&
+            (!state.type || String(card.type) === state.type) &&
+            (!state.rarity || String(card.rarity) === state.rarity) &&
+            (!state.cost || String(card.cost) === state.cost);
+        });
+        renderResults();
+      }
+      function renderResults() {
+        const cards = state.filtered;
+        el.count.textContent = cards.length.toLocaleString() + " of " + state.cards.length.toLocaleString() + " cards";
+        if (!cards.length) {
+          el.results.innerHTML = '<div class="empty"><strong>No cards found.</strong><p>Try changing your search or clearing one or more filters.</p></div>';
+          return;
+        }
+        el.results.innerHTML = '<div class="cards">' + cards.map(renderCard).join("") + '</div>';
+      }
+      function populateFilters() {
+        const unique = key => [...new Set(state.cards.map(c => c[key]).filter(v => v !== null && v !== undefined && v !== ""))];
+        addOptions(el.character, unique("color").sort(), characterName);
+        addOptions(el.type, unique("type").sort());
+        const rarityOrder = ["Basic", "Common", "Uncommon", "Rare", "Ancient", "Special", "Curse"];
+        const rarities = unique("rarity").sort((a,b) => {
+          const ai = rarityOrder.indexOf(a), bi = rarityOrder.indexOf(b);
+          return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || String(a).localeCompare(String(b));
+        });
+        addOptions(el.rarity, rarities);
+        addOptions(el.cost, unique("cost").sort((a,b) => Number(a)-Number(b)), v => v + (Number(v) === 1 ? " energy" : " energy"));
+      }
+      function bindControls() {
+        el.search.addEventListener("input", () => { state.query = el.search.value; applyFilters(); });
+        for (const key of ["character", "type", "rarity", "cost"]) {
+          el[key].addEventListener("change", () => { state[key] = el[key].value; applyFilters(); });
+        }
+        el.reset.addEventListener("click", () => {
+          state.query = state.character = state.type = state.rarity = state.cost = "";
+          el.search.value = "";
+          for (const key of ["character", "type", "rarity", "cost"]) el[key].value = "";
+          applyFilters();
+        });
+      }
+      async function loadCards() {
+        try {
+          const first = await fetch(API + "?limit=400&offset=0");
+          if (!first.ok) throw new Error("The card source returned HTTP " + first.status + ".");
+          const firstPage = await first.json();
+          if (!Array.isArray(firstPage.items)) throw new Error("The card source returned an unexpected response.");
+          let cards = firstPage.items;
+          const total = Number(firstPage.total) || cards.length;
+          if (cards.length < total) {
+            const second = await fetch(API + "?limit=400&offset=" + cards.length);
+            if (!second.ok) throw new Error("Could not retrieve the remaining cards (HTTP " + second.status + ").");
+            const secondPage = await second.json();
+            if (!Array.isArray(secondPage.items)) throw new Error("The second card-data page was not in the expected format.");
+            cards = cards.concat(secondPage.items);
+          }
+          if (!cards.length) throw new Error("The source returned no cards.");
+          state.cards = cards;
+          state.filtered = cards;
+          populateFilters();
+          bindControls();
+          renderResults();
+        } catch (error) {
+          console.error(error);
+          el.count.textContent = "Card catalogue could not be loaded";
+          el.results.innerHTML = '<div class="error"><strong>Unable to load the card catalogue.</strong><p>' +
+            safeText(error && error.message ? error.message : "Unknown loading error.") +
+            '</p><p>Check your internet connection and refresh the page. If the problem continues, the data source may be temporarily unavailable.</p>' +
+            '<button class="reset" type="button" onclick="location.reload()">Try again</button></div>';
+        }
+      }
+      loadCards();
+    })();
+  </script>
 </body>
 </html>
