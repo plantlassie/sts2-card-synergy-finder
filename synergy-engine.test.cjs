@@ -122,3 +122,107 @@ test("matching is bidirectional, excludes self-pairs and broad candidates are la
   assert(g.pairs.every(p=>p.from.id!==p.to.id));
   assert(g.pairs.every(p=>p.links.length>0));
 });
+
+// Test real wording and ownership metadata as well as synthetic minimal fixtures.
+// Standalone regression fixtures; optionally exercise a full local catalogue with
+// STS2_CARDS_FILE=/absolute/path/cards.json node --test synergy-engine.test.cjs
+const additional=[
+  card("DARKNESS","defect","Skill","Channel 1 Dark. Trigger the passive ability of all Dark Orbs."),
+  card("CONSUMING_SHADOW","defect","Power","Channel 2 Dark."),
+  card("SHADOW_SHIELD","defect","Skill","Gain 11 Block. Channel 1 Dark."),
+  card("COLD_SNAP","defect","Attack","Channel 1 Frost."),
+  card("ZAP","defect","Skill","Channel 1 Lightning."),
+  card("BALL_LIGHTNING","defect","Attack","Channel 1 Lightning."),
+  card("GLACIER","defect","Skill","Gain 6 Block. Channel 2 Frost."),
+  card("VOLTAIC","defect","Skill","Channel Lightning equal to the Lightning already Channeled this combat."),
+  card("COMPILE_DRIVER","defect","Attack","Draw 1 card for each unique Orb you have."),
+  card("DEFEND_IRONCLAD","ironclad","Skill","Gain 5 Block.",{tags:["Defend"]}),
+  card("BODY_SLAM","ironclad","Attack","Deal damage equal to your Block."),
+  card("MIMIC","colorless","Skill","Gain Block equal to the Block on another player.",{target:"AnyAlly"}),
+  card("DEMONIC_SHIELD","ironclad","Skill","Give another player Block equal to your Block.",{target:"AnyAlly"}),
+  card("ENTRENCH","event","Skill","Double your Block."),
+  card("BARRICADE","ironclad","Power","Block is not removed at the start of your turn."),
+  card("UNLEASH","necrobinder","Attack","Deals additional damage equal to Osty's current HP.",{tags:["OstyAttack"]}),
+  card("PROTECTOR","necrobinder","Attack","Deals additional damage equal to Osty's Max HP.",{tags:["OstyAttack"]}),
+  card("SPUR","necrobinder","Skill","Summon 3. Osty heals 5 HP."),
+  card("HIGH_FIVE","necrobinder","Attack","Osty deals 11 damage and applies 2 Vulnerable to ALL enemies.",{tags:["OstyAttack"]}),
+  card("BONE_SHARDS","necrobinder","Attack","If Osty is alive, he deals 9 damage to ALL enemies and you gain 9 Block. Osty dies.",{tags:["OstyAttack"]}),
+  card("SQUEEZE","necrobinder","Attack","Deals 5 additional damage for ALL your other Osty Attacks.",{tags:["OstyAttack"]}),
+  card("FASTEN","colorless","Power","Gain an additional 4 Block from Defend cards.",{tags:["Defend"]}),
+  card("ARMAMENTS","ironclad","Skill","Gain 5 Block."),
+  card("PERFECTED_STRIKE","ironclad","Attack","Deals 2 additional damage for ALL your cards containing “Strike”."),
+  card("POMMEL_STRIKE","ironclad","Attack","Draw 1 card."),
+  card("BEAM_CELL","defect","Attack","Apply 1 Vulnerable.",{cost:0}),
+  card("ONE_FOR_ALL","defect","Power","EVERYONE'S 0 [E] Attacks deal 3 additional damage.",{target:"AllAllies"}),
+  card("BLADE_DANCE","silent","Skill","Add 3 Shivs into your Hand."),
+  card("REFLEX","silent","Skill","Draw 2 cards.",{keywords:["Sly"]}),
+  card("SPEEDSTER","silent","Power","Whenever you draw a card during your turn, deal 2 damage to ALL enemies.")
+];
+const catalogue=process.env.STS2_CARDS_FILE?require(require("node:path").resolve(process.env.STS2_CARDS_FILE)):[...fixtures,...additional];
+const actual=engine.build(catalogue);
+const facts=id=>actual.profiles.find(x=>x.card.id===id);
+const edges=(from,to,event,mode)=>actual.find(from).filter(p=>p.from.id===from&&p.to.id===to&&(!mode||p.mode===mode)).flatMap(p=>p.links.filter(l=>l.event===event));
+const chain=(...ids)=>actual.chains(ids[1]).find(g=>g.kind==="chain"&&g.cards.map(c=>c.id).join("|")===ids.join("|"));
+test("co-op availability is independent of whether card owners are the same",()=>{
+  const team=catalogue.filter(engine.isTeamCard);
+  assert(team.length>0);
+  if(process.env.STS2_CARDS_FILE)assert(team.length>=37);
+  assert(engine.isTeamCard(facts("SNEAKY").card));
+  assert(!engine.isTeamCard(facts("HAUNT").card));
+  for(const p of actual.pairs){
+    if(engine.isTeamCard(p.from)||engine.isTeamCard(p.to))assert(p.links.every(l=>l.team));
+  }
+  assert(edges("GLIMPSE_BEYOND","HAUNT","playSoul","same").every(l=>l.team));
+  assert(edges("GLIMPSE_BEYOND","HAUNT","playSoul","same").length);
+  assert(!edges("GLIMPSE_BEYOND","HAUNT","playSoul","cross").length);
+  assert(edges("GRAVE_WARDEN","HAUNT","playSoul","same").some(l=>!l.team));
+  assert(!edges("SOULBOUND","HAUNT","playSoul").length);
+});
+test("Darkness accepts Dark, not Frost or Lightning; Voltaic requires earlier Lightning",()=>{
+  assert(edges("CONSUMING_SHADOW","DARKNESS","dark","same").length);
+  assert(edges("SHADOW_SHIELD","DARKNESS","dark","same").length);
+  assert(!actual.find("DARKNESS").some(p=>p.to.id==="DARKNESS"&&["COLD_SNAP","ZAP","GLACIER","BALL_LIGHTNING"].includes(p.from.id)));
+  const lightning=facts("VOLTAIC").needs.find(n=>n.event==="lightning");
+  assert(facts("VOLTAIC").provides.find(p=>p.event==="lightning").requires.includes(lightning.key));
+  assert(chain("ZAP","VOLTAIC","COMPILE_DRIVER"));
+});
+test("existing Block is different from gaining Block and copied Block uses the right owner",()=>{
+  assert(edges("DEFEND_IRONCLAD","BODY_SLAM","blockState","same").length);
+  assert(!edges("GLACIER","BODY_SLAM","blockState","cross").length);
+  assert(edges("GLACIER","MIMIC","blockState","cross").length);
+  assert(!edges("GLACIER","MIMIC","blockState","same").length);
+  assert(edges("DEMONIC_SHIELD","BODY_SLAM","blockState").length===0);
+  assert(edges("ENTRENCH","BODY_SLAM","blockState","same").length);
+  assert(!edges("ENTRENCH","JUGGERNAUT","block").length);
+  assert(!edges("BARRICADE","JUGGERNAUT","block").length);
+  assert(chain("DEFEND_IRONCLAD","ENTRENCH","BODY_SLAM"));
+  assert(chain("GLACIER","MIMIC","JUGGERNAUT"));
+});
+test("Osty current HP, max HP, attacks, and enemy states are distinct",()=>{
+  assert(facts("UNLEASH").needs.some(n=>n.event==="ostyCurrentHP"));
+  assert(!facts("UNLEASH").needs.some(n=>n.event==="maxOsty"));
+  assert(facts("PROTECTOR").needs.some(n=>n.event==="maxOsty"));
+  assert(edges("SPUR","UNLEASH","ostyCurrentHP","same").length);
+  assert(facts("HIGH_FIVE").provides.some(p=>p.event==="vulnerable"&&p.scope==="enemy"));
+  assert(!facts("HIGH_FIVE").provides.some(p=>["debuff","applyVulnerable","attackDamage"].includes(p.event)));
+  assert(facts("BONE_SHARDS").provides.some(p=>p.event==="ostyAttack"&&p.conditional.includes("kills Osty")));
+  assert(edges("HIGH_FIVE","SQUEEZE","ostyCard","same").length);
+  assert(!edges("HIGH_FIVE","SQUEEZE","ostyAttack").length);
+});
+test("targeted deck and cost modifiers use precise card characteristics",()=>{
+  assert(edges("DEFEND_IRONCLAD","FASTEN","defendCard","same").length);
+  assert(!edges("ARMAMENTS","FASTEN","defendCard").length);
+  assert(edges("POMMEL_STRIKE","PERFECTED_STRIKE","strikeCard","same").length);
+  assert(!edges("BASH","PERFECTED_STRIKE","strikeCard").length);
+  assert(edges("BEAM_CELL","ONE_FOR_ALL","zeroAttack","same").length);
+  assert(!edges("BASH","ONE_FOR_ALL","zeroAttack").length);
+  assert(edges("BLADE_DANCE","ONE_FOR_ALL","zeroAttack","cross").length);
+});
+test("Sly chains require discarding the actual card, not just another discard",()=>{
+  const reflex=facts("REFLEX");
+  const sly=reflex.needs.find(n=>n.evidence==="Sly keyword");
+  assert(reflex.provides.some(p=>p.event==="draw"&&p.requires.includes(sly.key)));
+  assert(reflex.provides.some(p=>p.event==="draw"&&!p.requires.length));
+  assert(!facts("SNEAKY").provides.some(p=>p.event==="block"&&p.requires.some(k=>k.includes("Sly keyword"))));
+  assert(actual.chains("REFLEX").some(g=>g.kind==="chain"&&g.cards[0].id==="HIDDEN_DAGGERS"&&g.cards[1].id==="REFLEX"&&g.links[1].event==="draw"));
+});
