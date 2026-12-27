@@ -310,13 +310,60 @@
     return {card,provides,needs};
   }
 
+  // A configured party uses numbered player slots, not just character pools.
+  // Known shared tokens require their usual character to be present and an actual source.
+  const TOKEN_CLASS={SOUL:"necrobinder",SHIV:"silent",SOVEREIGN_BLADE:"regent",SWEEPING_GAZE:"necrobinder",MINION_STRIKE:"regent",MINION_DIVE_BOMB:"regent",MINION_SACRIFICE:"regent",FUEL:"defect",GIANT_ROCK:"ironclad"};
+  const TEAM_TOKENS=new Set(["SOUL","SHIV","SOVEREIGN_BLADE"]);
+  function normalizeParty(party){
+    if(party===null||party===undefined)return null;
+    if(!Array.isArray(party)||party.length<1||party.length>4||party.some(c=>!CLASSES.has(c)))throw new Error("Party must contain 1–4 valid character slots.");
+    return party.slice();
+  }
+  function eligibleOwners(card,party){
+    if(!party)return [];
+    if(party.length===1&&isTeamCard(card))return [];
+    const fixedClass=fixed(card),tokenClass=TOKEN_CLASS[card.id];
+    if(tokenClass&&!party.includes(tokenClass))return [];
+    return party.map((_,i)=>i).filter(i=>fixedClass?party[i]===fixedClass:
+      tokenClass&&!(party.length>1&&TEAM_TOKENS.has(card.id))?party[i]===tokenClass:true);
+  }
+  function partyAssignments(cards,party,rules={}){
+    if(!party||party.length<(rules.minPlayers||1))return [];
+    const results=[],slots=cards.map(c=>eligibleOwners(c,party));
+    function visit(tuple){
+      if(tuple.length===cards.length){
+        if((rules.same||[]).some(group=>group.some(i=>tuple[i]!==tuple[group[0]])))return;
+        if((rules.distinct||[]).some(group=>new Set(group.map(i=>tuple[i])).size!==group.length))return;
+        if(rules.spareActor&&new Set(tuple).size>=party.length)return;
+        results.push(tuple);return;
+      }
+      for(const seat of slots[tuple.length])visit([...tuple,seat]);
+    }
+    visit([]);return results;
+  }
+  function assignmentMatches(assignments,a,b){return !assignments||assignments.some(x=>x[0]===a&&x[1]===b);}
+  function groupAssignments(cards,links,party,kind,selectedId,selectedSeat=null){
+    const slots=partyAssignments(cards,party);
+    const pos=cards.findIndex(c=>c.id===selectedId);
+    return slots.filter(x=>(selectedSeat===null||pos<0||x[pos]===selectedSeat)&&
+      assignmentMatches(links[0].assignments,x[0],x[1])&&
+      assignmentMatches(links[1].assignments,kind==="shared"?x[0]:x[1],x[2]));
+  }
   // Two card ownership is solved explicitly, not inferred from shared words.
-  function ownerModes(a,b,p,n){
+  function ownerModes(a,b,p,n,party=null){
     const fa=fixed(a), fb=fixed(b), sameOK=!fa||!fb||fa===fb, crossOK=!fa||!fb||fa!==fb;
+    const combos=party?partyAssignments([a,b],party):null;
     const modes=[];
     function accept(mode,actor){
-      if((mode==="same"&&!sameOK)||(mode==="cross"&&!crossOK))return;
-      if(!modes.some(m=>m.mode===mode))modes.push({mode,actor});
+      let assignments;
+      if(party){
+        if(party.length<2&&(mode==="cross"||p.scope==="ally"||n.scope==="other"))return;
+        assignments=combos.filter(([x,y])=>mode==="same"?x===y:x!==y);
+        if(!assignments.length)return;
+        // An ally-recipient required to be "other" to a different payoff owner needs a third seat.
+        if(mode==="cross"&&p.scope==="ally"&&n.scope==="other"&&party.length<3)return;
+      }else if((mode==="same"&&!sameOK)||(mode==="cross"&&!crossOK))return;
+      if(!modes.some(m=>m.mode===mode))modes.push({mode,actor,...(assignments?{assignments}:{})});
     }
     if(p.scope==="enemy"||n.scope==="enemy"){
       if(p.scope==="enemy"&&n.scope==="enemy"){
@@ -331,7 +378,8 @@
     }else if(p.scope==="ally"){
       if(n.scope==="self"||n.scope==="any")accept("cross","The payoff owner must receive the event (choose them when the effect is targeted).");
       if(n.scope==="other"||n.scope==="any")accept("same","One owner holds both cards, and a different player must receive and perform the event.");
-      // A third-player recipient is intentionally not inferred for differently owned cards.
+      if(party&&party.length>=3&&n.scope==="other")accept("cross","A third player, different from both card owners, must receive and perform the event.");
+      // Without a configured roster, a third-player recipient is not inferred.
     }else if(p.scope==="all"){
       if(n.scope==="self"||n.scope==="any"){
         accept("same","Both cards have one owner; the all-player effect includes that owner.");
@@ -345,7 +393,8 @@
     return modes;
   }
   // Consistency across an entire chain: same-owner links unify players; cross-owner links separate them.
-  function feasibleChain(cards,modes){
+  function feasibleChain(cards,modes,party=null){
+    if(party)return partyAssignments(cards,party).some(tuple=>modes.every((mode,i)=>mode==="same"?tuple[i]===tuple[i+1]:tuple[i]!==tuple[i+1]));
     const parent=cards.map((_,i)=>i);
     function find(i){while(parent[i]!==i){i=parent[i];}return i;}
     for(let i=0;i<modes.length;i++)if(modes[i]==="same")parent[find(i+1)]=find(i);
@@ -415,18 +464,18 @@
     return {priority,tier:priority>=65?"standout":"situational",rankReason:group.kind==="chain"?"A middle effect explicitly depends on the first interaction, then supplies the next.":"One precise event can satisfy two independent payoffs."};
   }
   // Anti-synergies are separate, directed and conditional. They never turn a positive edge into a negative score.
-  function buildConflicts(profiles){
+  function buildConflicts(profiles,party=null){
     const conflicts=new Map(), byCard=new Map();
     function add(from,to,kind,category,blocking,affected,reason,condition,advice,scope="self",severity="restriction"){
       if(from.id===to.id)return;
       // The event/recipient belongs to the affected card (to); the restriction belongs to from.
       // Invert the positive matching helper to preserve the real recipient.
-      for(const owner of ownerModes(to,from,{scope},{scope:"self"})){
+      for(const owner of ownerModes(to,from,{scope},{scope:"self"},party)){
         const mode=owner.mode,team=mode==="cross"||isTeamCard(from)||isTeamCard(to);
         const actor=scope==="all"?(mode==="same"?"The same player owns both cards; ":"")+"Only the restricting player's share of an all-player effect is affected.":mode==="same"?"The same player owns both cards.":"The restricting player must be the affected card's chosen recipient.";
         const key=[from.id,to.id,mode,kind].join("|");
         if(conflicts.has(key))continue;
-        conflicts.set(key,{from,to,kind,category,blocking,affected,reason,condition,advice,mode,team,actor,severity,
+        conflicts.set(key,{from,to,kind,category,blocking,affected,reason,condition,advice,mode,team,actor,severity,...(owner.assignments?{assignments:owner.assignments.map(([x,y])=>[y,x])}:{}),
           conditions:unique([condition,isTeamCard(from)?from.name+" is multiplayer-only.":"",isTeamCard(to)?to.name+" is multiplayer-only.":"",special(from)?"Obtain the restricting special card first.":"",special(to)?"Obtain the affected token or special card first.":""])});
       }
     }
@@ -530,8 +579,10 @@
     for(const list of byCard.values())list.sort(sort);
     return {conflicts:values,findConflicts:id=>byCard.get(id)||[]};
   }
-  function build(cards){
-    const profiles=cards.map(compile), cardById=new Map(cards.map(c=>[c.id,c]));
+  function build(cards,options={}){
+    const party=normalizeParty(options.party);
+    const selectedCards=party?cards.filter(c=>eligibleOwners(c,party).length):cards;
+    const profiles=selectedCards.map(compile), cardById=new Map(cards.map(c=>[c.id,c]));
     const providers=new Map(), consumers=new Map(), outgoing=new Map(), incoming=new Map();
     const put=(map,key,item)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(item);};
     for(const {card,provides,needs} of profiles){
@@ -544,13 +595,13 @@
         if(a.id===b.id)continue;
         if(n.targetCard&&p.targetCard&&n.targetCard!==p.targetCard)continue;
         if(n.targetType&&p.targetType&&(p.targetType==="non-Attack"?n.targetType==="Attack":p.targetType!==n.targetType))continue;
-        for(const owner of ownerModes(a,b,p,n)){
+        for(const owner of ownerModes(a,b,p,n,party)){
           const broad=p.broad||n.broad;
           const conditional=!!(p.conditional||n.conditional);
           const level=broad?"general":conditional?"conditional":"specific";
           const score=(broad?0:40)+(n.specific?15:0)+(conditional?0:10)+(p.requires.length?3:0);
           const team=owner.mode==="cross"||p.scope==="ally"||n.scope==="other"||isTeamCard(a)||isTeamCard(b);
-          const link={from:a,to:b,event,p,n,mode:owner.mode,actor:owner.actor,team,level,score,
+          const link={from:a,to:b,event,p,n,mode:owner.mode,actor:owner.actor,team,level,score,...(owner.assignments?{assignments:owner.assignments}:{}),
             conditions:unique([p.conditional,n.conditional,isTeamCard(a)?a.name+" is multiplayer-only.":"",isTeamCard(b)?b.name+" is multiplayer-only.":"",special(a)?"Obtain the source token or special card first.":"",special(b)?"Obtain the payoff token or special card first.":""])};
           Object.assign(link,rateLink(link));
           const pair=a.id+"|"+b.id+"|"+owner.mode;
@@ -562,7 +613,7 @@
     const pairs=[...groups.values()].map(pair=>{
       const byEvent=new Map();
       for(const l of pair.links){
-        const k=l.event+"|"+l.n.key+"|"+l.p.requires.join(",");
+        const k=l.event+"|"+l.n.key+"|"+l.p.requires.join(",")+(party?"|"+l.p.scope:"");
         if(!byEvent.has(k)||compareLinks(l,byEvent.get(k))<0)byEvent.set(k,l);
       }
       Object.assign(pair,rankPair(pair,"quality",[...byEvent.values()]));
@@ -576,7 +627,7 @@
     function find(id){
       return [...(outgoing.get(id)||[]),...(incoming.get(id)||[])].sort(sort);
     }
-    function chains(id){
+    function chains(id,selectedSeat=null){
       // Require causal continuity: the middle card's output must explicitly depend on the first link's trigger.
       // Broad attack/card-play matches are excluded from chains to avoid floods of trivial combinations.
       const results=new Map();
@@ -586,12 +637,16 @@
       for(const middle of touching){
         for(const first of incoming.get(middle)||[])for(const next of outgoing.get(middle)||[]){
           if(first.from.id===next.to.id||![first.from.id,middle,next.to.id].includes(id))continue;
-          if(!feasibleChain([first.from,first.to,next.to],[first.mode,next.mode]))continue;
+          if(!feasibleChain([first.from,first.to,next.to],[first.mode,next.mode],party))continue;
           for(const a of first.links)for(const b of next.links){
             if(a.level==="general"||b.level==="general"||!b.p.requires.includes(a.n.key))continue;
             const key=[first.from.id,middle,next.to.id,first.mode,next.mode].join("|");
             const score=a.score+b.score;
             const candidate={kind:"chain",cards:[first.from,first.to,next.to],links:[a,b],modes:[first.mode,next.mode],team:a.team||b.team,score};
+            if(party){
+              candidate.assignments=groupAssignments(candidate.cards,candidate.links,party,"chain",id,selectedSeat);
+              if(!candidate.assignments.length)continue;
+            }
             Object.assign(candidate,rateGroup(candidate));
             if(!results.has(key)||results.get(key).priority<candidate.priority)results.set(key,candidate);
           }
@@ -605,7 +660,7 @@
         for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
           const first=list[i],second=list[j];
           if(first.to.id===second.to.id||![source,first.to.id,second.to.id].includes(id))continue;
-          if(!feasibleChain([first.to,first.from,second.to],[first.mode,second.mode]))continue;
+          if(!feasibleChain([first.to,first.from,second.to],[first.mode,second.mode],party))continue;
           for(const a of first.links)for(const b of second.links){
             if(a.level==="general"||b.level==="general"||a.p.key!==b.p.key||!["self","enemy"].includes(a.p.scope))continue;
             if((a.n.targetCard&&b.n.targetCard&&a.n.targetCard!==b.n.targetCard)||(a.n.specific&&b.n.specific))continue;
@@ -613,6 +668,10 @@
             const key=["shared",source,...[first.to.id+"|"+first.mode,second.to.id+"|"+second.mode].sort()].join("|");
             const score=a.score+b.score;
             const candidate={kind:"shared",cards:[first.from,first.to,second.to],links:[a,b],modes:[first.mode,second.mode],team:a.team||b.team,score};
+            if(party){
+              candidate.assignments=groupAssignments(candidate.cards,candidate.links,party,"shared",id,selectedSeat);
+              if(!candidate.assignments.length)continue;
+            }
             Object.assign(candidate,rateGroup(candidate));
             if(!results.has(key)||results.get(key).priority<candidate.priority)results.set(key,candidate);
           }
@@ -620,10 +679,10 @@
       }
       return [...results.values()].sort((a,b)=>b.priority-a.priority||b.score-a.score||a.cards.map(c=>c.name).join("|").localeCompare(b.cards.map(c=>c.name).join("|")));
     }
-    const anti=buildConflicts(profiles);
-    return {profiles,cardById,pairs,find,chains,...anti,stats:{conflicts:anti.conflicts.length,cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
+    const anti=buildConflicts(profiles,party);
+    return {party,profiles,cardById,pairs,find,chains,...anti,stats:{eligibleCards:selectedCards.length,conflicts:anti.conflicts.length,cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
   }
-  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard,rankPair,rateLink,rateGroup,buildConflicts};
+  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard,rankPair,rateLink,rateGroup,buildConflicts,eligibleOwners,partyAssignments,groupAssignments,normalizeParty};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.STS2SynergyEngine=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
