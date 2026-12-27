@@ -2,6 +2,9 @@
 (function(root){
   "use strict";
   const CLASSES = new Set(["ironclad","silent","defect","regent","necrobinder"]);
+  // Co-op-only cards present in this version of the catalogue, plus explicit ally targeting.
+  const TEAM_CARDS=new Set("TANK BLAZE DEMONIC_SHIELD OUTRAGE MIDNIGHT SNEAKY FLANKING BLADE_SYMPHONY CONCOCT FADE HAMMER_TIME TUTOR CONSTELLATION LARGESSE PLOT LEGION_OF_BONE GLIMPSE_BEYOND SOULBOUND UNDERWORLD CACOPHONY IGNITION ENERGY_SURGE HIBERNATE ONE_FOR_ALL IMITATION_LEARNING RALLY BEACON_OF_HOPE KNOCKDOWN MIMIC BELIEVE_IN_YOU COORDINATE GANG_UP HUDDLE_UP INTERCEPT LIFT TAG_TEAM THE_BALL".split(" "));
+  const isTeamCard=c=>TEAM_CARDS.has(c.id)||/^(?:AnyAlly|AllAllies)$/.test(c.target||"");
   const EVENTS = {
     draw:"Draw cards", discard:"Discard cards", exhaust:"Exhaust a card", create:"Create a card",
     createSoul:"Create a Soul", playSoul:"Play a Soul", soulExhaust:"A Soul enters the Exhaust Pile",
@@ -9,16 +12,16 @@
     play:"Play a card", playAttack:"Play an Attack", playSkill:"Play a Skill", playPower:"Play a Power",
     expensivePlay:"Play a card costing at least 2 Energy", playEthereal:"Play an Ethereal card",
     playCheap:"Play inexpensive or additional cards", attackDamage:"Deal attack damage", attackHit:"Attack an enemy",
-    hpLoss:"Lose your own HP", block:"Gain Block", energy:"Gain Energy", strength:"Gain Strength",
+    hpLoss:"Lose your own HP", block:"Gain Block", blockState:"Block currently on a player", energy:"Gain Energy", strength:"Gain Strength",
     dexterity:"Gain Dexterity", forge:"Forge", summon:"Summon Osty / increase his max HP", ostyAttack:"Osty attacks",
     starGain:"Gain Stars", starSpend:"Spend Stars", energySpend:"Spend Energy", channel:"Channel an Orb", frost:"Channel Frost",
-    lightning:"Channel Lightning", evoke:"Evoke an Orb", evokeLightning:"Evoke Lightning",
+    lightning:"Channel Lightning", dark:"A Dark Orb is present", evoke:"Evoke an Orb", evokeLightning:"Evoke Lightning",
     createStatus:"Create a Status card", drawStatus:"Draw a Status card", debuff:"Apply a debuff to an enemy",
     applyDoom:"Apply Doom to an enemy", applyVulnerable:"Apply Vulnerable to an enemy",
     poison:"Poison on an enemy", doom:"Doom on an enemy", vulnerable:"Vulnerable on an enemy",
     weak:"Weak on an enemy", debuffed:"A debuff on an enemy", shivSetup:"Have Shivs available",
     sovereignBlade:"A Sovereign Blade is available", orb:"Have an Orb available", focus:"Gain Focus",
-    maxOsty:"Increase Osty's max HP", powerCopy:"Play a Power", attackExtra:"Play an additional Attack"
+    maxOsty:"Increase Osty's max HP", ostyCurrentHP:"Osty has current HP", ostyCard:"Own another Osty Attack card", defendCard:"Play a Defend card", strikeCard:"Own a card containing Strike", zeroAttack:"Play a 0-Energy Attack", powerCopy:"Play a Power", attackExtra:"Play an additional Attack"
   };
   const R=(event,scope,pattern,reason,options={})=>({event,scope,pattern,reason,...options});
   // Each rule describes the actor or enemy state demanded by the text, not a keyword in isolation.
@@ -42,19 +45,27 @@
     R("createStatus","self",/whenever you create a Status/i,"The owner creates a Status card."),
     R("hpLoss","self",/whenever you lose HP on your turn|if you lost HP this turn|for each time you lost HP this combat/i,"The owner must actually lose HP.",{conditional:"The HP loss must occur within the stated turn/combat window."}),
     R("block","self",/whenever you gain Block(?: on your turn)?/i,"The owner actually gains Block."),
-    R("block","other",/gain Block equal to the Block on another player/i,"Another player has Block available to copy.",{conditional:"That player must still have Block when this card resolves."}),
+    R("blockState","other",/gain Block equal to the Block on another player/i,"Another player has Block available to copy.",{conditional:"Choose the player who still has Block when this card resolves."}),
+    R("blockState","self",/equal to your (?:current )?Block|^Double your Block\.?$|Block is not removed at the start of your turn/i,"The owner's current Block is the relevant resource.",{conditional:"Positive Block must remain at the relevant time, rather than merely having been gained earlier."}),
+    R("block","self",/double your Block gain this turn|first time you gain Block from a card each turn/i,"This modifies qualifying Block gain by the owner.",{conditional:"Play the modifier first; observe the turn and first-gain restrictions."}),
+    R("defendCard","self",/additional \d+ Block from Defend cards/i,"The owner plays a Defend card while the modifier applies.",{conditional:"The modifier must already be active."}),
+    R("strikeCard","self",/for ALL your cards containing [“"']?Strike/i,"The owner's cards named Strike increase the damage.",{conditional:"The card must count among the owner's cards in combat; it need not be played."}),
+    R("ostyCard","self",/for ALL your other Osty Attacks/i,"Other owned Osty Attack cards increase the payoff.",{conditional:"Count the owner's other Osty Attack cards, not the number of attacks Osty has made."}),
+    R("zeroAttack","any",/EVERYONE'S 0 \[E\] Attacks/i,"Any player's qualifying zero-Energy Attacks are improved.",{conditional:"The effect must be active; the Attack must satisfy its zero-Energy restriction."}),
     R("strength","self",/for each Strength you have/i,"The owner's current Strength increases the payoff.",{conditional:"The Strength must still be present when the card resolves."}),
     R("forge","self",/whenever you Forge/i,"The owner performs Forge."),
     R("sovereignBlade","self",/Sovereign Blade (?:deals|now deals|now gains|gains)/i,"The effect modifies a Sovereign Blade owned by this player.",{conditional:"The player must have a Sovereign Blade to use the improvement."}),
-    R("maxOsty","self",/equal to Osty's (?:Max|current) HP|triple his Max HP/i,"Osty's health increases the payoff.",{conditional:"Osty must be alive and have the relevant HP when this resolves."}),
+    R("maxOsty","self",/equal to Osty's Max HP|triple his Max HP/i,"Osty's maximum HP increases the payoff.",{conditional:"Osty must be alive with the relevant maximum HP when this resolves."}),
+    R("ostyCurrentHP","self",/equal to Osty's current HP/i,"Osty's actual remaining HP increases the payoff.",{conditional:"Osty must be alive and retain the current HP when this resolves; maximum HP alone does not count."}),
     R("ostyAttack","self",/if Osty has attacked this turn|for each other time he has attacked this turn|whenever Osty hits this enemy|Osty's attacks deal/i,"The owner's Osty attacks.",{conditional:"Osty must be alive; same-enemy and timing requirements still apply."}),
     R("starGain","self",/whenever you spend or gain \[S\]|for each \[S\] gained this turn/i,"The owner gains Stars."),
     R("starSpend","self",/whenever you spend (?:or gain )?\[S\]/i,"The owner spends Stars."),
     R("energySpend","self",/for each \[E\] spent on other cards this turn|every (?:\[E\]){2,} you spend/i,"The owner spends Energy on cards.",{conditional:"Energy must actually be spent during the stated window, and Helix Drill excludes its own cost."}),
-    R("channel","self",/for each (?:unique|Channeled) Orb/i,"The owner has Orbs from Channeling.",{conditional:"The Orb must still be present; unique-Orb effects count distinct types."}),
+    R("channel","self",/for each (?:unique|Channeled) Orb/i,"The owner has Orbs from Channeling.",{conditional:"The Orb must still be present; it adds to a unique-Orb count only if it is a different type from those already present."}),
     R("frost","self",/if you have Frost|your Frost grants/i,"The owner has a Frost Orb.",{conditional:"Frost must still be present when the effect applies."}),
     R("lightning","self",/Lightning already Channeled this combat/i,"The owner has previously Channeled Lightning."),
-    R("orb","self",/\bevoke (?:your|all of your)\b|trigger the passive ability of (?:your|all)\b/i,"The owner must have an Orb to Evoke or activate.",{conditional:"An appropriate Orb must be present."}),
+    R("dark","self",/trigger the passive ability of all Dark Orbs/i,"Only Dark Orbs have their passive ability triggered here.",{conditional:"The additional Dark Orb must still be present when Darkness resolves."}),
+    R("orb","self",/\bevoke (?:your|all of your)\b|trigger the passive ability of (?:your|all)(?! Dark Orbs)\b/i,"The owner must have an Orb to Evoke or activate.",{conditional:"An appropriate Orb must be present."}),
     R("evokeLightning","self",/whenever you Evoke Lightning/i,"The owner Evokes Lightning.",{conditional:"Lightning must be among the actual Evoked Orbs."}),
     R("applyDoom","self",/whenever you apply Doom|if you applied Doom this turn/i,"The owner applies Doom, not an ally."),
     R("applyVulnerable","self",/whenever you apply Vulnerable/i,"The owner applies Vulnerable, not an ally."),
@@ -76,13 +87,16 @@
     R("playPower","self",/whenever you play a Power|next Power you play/i,"The owner plays a Power.",{broad:true}),
     R("playPower","other",/next \d+ times they play a Power/i,"The chosen teammate plays a Power.",{conditional:"Choose the player who owns the Power before they play it."}),
     R("playAttack","other",/next Attack another player plays on the enemy/i,"Another player plays an Attack on this enemy.",{conditional:"Play the enhancer first, then the teammate's Attack on that enemy."}),
+    R("playAttack","self",/your next Attack is played an extra time/i,"The next Attack the owner plays is repeated.",{broad:true,conditional:"Play the modifier before the qualifying Attack, during the same turn."}),
+    R("playSkill","self",/your next Skill is played an extra time/i,"The next Skill the owner plays is repeated.",{broad:true,conditional:"Play the modifier before the qualifying Skill, during the same turn."}),
+    R("play","self",/first card you play each turn is played an extra time/i,"The first card the owner plays each turn is repeated.",{broad:true,conditional:"The Power must be active and the card must be the qualifying first play."}),
     R("expensivePlay","self",/whenever you play a card that costs \[E\]\[E\] or more/i,"The owner plays a card costing at least 2 Energy.",{conditional:"Its actual cost when played must still meet the threshold.",broad:true}),
     R("playEthereal","self",/for each Ethereal card played this combat|whenever you play an Ethereal card|next Ethereal card you play costs/i,"The owner plays an Ethereal card."),
     R("etherealExhaust","self",/play ALL Ethereal cards in your Exhaust Pile/i,"The owner's exhausted Ethereal cards can be played again.",{conditional:"The Ethereal card must have been Exhausted and still be in that pile."})
   ];
 
   const normalize=s=>String(s||"").replace(/[}]/g,"").replace(/\s+/g," ").trim();
-  const sentences=s=>normalize(s).split(/(?<=[.!?])\s+/).filter(Boolean);
+  const sentences=s=>normalize(s).split(/(?<=[.!?])\s+/).filter(x=>x&&!/^\([^)]*\)\.?$/.test(x));
   const fixed=c=>CLASSES.has(String(c.color).toLowerCase())?String(c.color).toLowerCase():null;
   const playable=c=>["Attack","Skill","Power"].includes(c.type)&&!(c.keywords||[]).includes("Unplayable")&&c.cost!==null&&c.cost!==undefined;
   const special=c=>!fixed(c)&&c.color!=="colorless";
@@ -118,6 +132,10 @@
     // Paying/playing the card is an ordinary enabler. Broad candidates are grouped separately.
     give("play","self",evidenceLabel(card),{broad:true});
     give("play"+card.type,"self",evidenceLabel(card),{broad:true});
+    if(card.type==="Attack"&&card.cost===0)give("zeroAttack","self","Listed Energy cost: 0",{conditional:"The Attack must qualify as a zero-Energy Attack when played."});
+    if((card.tags||[]).includes("Defend")&&card.id!=="FASTEN")give("defendCard","self","Defend card tag",{conditional:"Play the specific Defend card."});
+    if(/Strike/i.test(card.name))give("strikeCard","self","Card name contains Strike",{conditional:"This card must count among the player's cards."});
+    if((card.tags||[]).includes("OstyAttack"))give("ostyCard","self","OstyAttack card tag",{conditional:"This card must count among the owner's other Osty Attacks."});
     if(Number(card.cost)>=2)give("expensivePlay","self","Listed Energy cost: "+card.cost,{broad:true,conditional:"The actual cost when played must be at least 2 Energy."});
     if(Number(card.star_cost)>0){
       give("starSpend","self","Listed Star cost: "+card.star_cost,{conditional:"Pay the required Stars when playing this card."});
@@ -144,6 +162,7 @@
       else {
         give("shivSetup",scope,evidence,{...opts,conditional:[opts.conditional,"The recipient must have the Shiv available to play."].filter(Boolean).join(" ")});
         give("playAttack",scope,evidence,{...opts,conditional:[opts.conditional,note].filter(Boolean).join(" ")});
+        give("zeroAttack",scope,evidence,{...opts,conditional:[opts.conditional,note,"The Shiv must qualify as zero-Energy."].filter(Boolean).join(" ")});
         give("attackHit",scope,evidence,{...opts,conditional:[opts.conditional,note,"The Shiv must attack the relevant enemy."].filter(Boolean).join(" ")});
         give("attackDamage",scope,evidence,{...opts,conditional:[opts.conditional,note,"The Shiv must actually deal the required damage."].filter(Boolean).join(" ")});
       }
@@ -171,14 +190,44 @@
         continue;
       }
       if(/\b(?:next turn|at the start of (?:your|the next)|at the end of (?:your|the next))\b/i.test(sentence))condition+=(condition?" ":"")+"Occurs at the stated later timing, not necessarily immediately.";
+      // Explicit scaling effects have a dependency even without a leading if/whenever clause.
+      const scaling=needs.filter(n=>n.evidence===sentence&&(
+        (n.event==="channel"&&/for each unique Orb/i.test(sentence))||
+        (n.event==="lightning"&&/Lightning already Channeled/i.test(sentence))||
+        (n.event==="blockState"&&/equal to (?:your|the Block)|^Double your Block\.?$/i.test(sentence))
+      ));
+      if(scaling.length){
+        requires=[...new Set([...requires,...scaling.map(n=>n.key)])];
+        condition+=(condition?" ":"")+"Requires a positive amount of the stated resource when measured.";
+      }
+      if(card.cost==="X"||card.cost===-1)condition+=(condition?" ":"")+"The chosen X and resulting amount must be greater than zero.";
       // Recipient scope. An ally recipient is not the same as the card owner.
       const initialScope=/\b(?:ALL players|EVERYONE(?:'S)?|all allies)\b/i.test(effect)?(/\ball allies\b/i.test(effect)?"ally":"all"):
         /^(?:another player|they|give another player)|\b(?:to (?:a random |another |an )?ally|to their (?:Draw Pile|Hand)|other players gain|another player gains)\b/i.test(effect)?"ally":"self";
       const opts={conditional:condition,requires};
-      function add(event,scope=initialScope,extra={}){give(event,scope,sentence,{...opts,...extra,conditional:[opts.conditional,extra.conditional].filter(Boolean).join(" ")});}
+      function add(event,scope=initialScope,extra={}){
+        const fact={...opts,...extra,conditional:[opts.conditional,extra.conditional].filter(Boolean).join(" ")};
+        give(event,scope,sentence,fact);
+        // An immediate effect can also resolve because this exact Sly card was discarded.
+        // Later triggers (e.g. Sneaky) are not made immediate by Sly.
+        const sly=needs.find(n=>n.evidence==="Sly keyword");
+        if(sly&&!condition&&!fact.requires.length&&card.type!=="Power"){
+          give(event,scope,sentence,{...fact,requires:[sly.key],conditional:[fact.conditional,"Discard this exact Sly card on its owner's turn and let it play."].filter(Boolean).join(" ")});
+        }
+      }
       // Enemy HP loss / Max HP changes are not self HP loss.
       if(/(?:^|,\s*|\band\s+)lose (?:\d+|X) HP\b/i.test(effect)&&!/\benem(?:y|ies) lose/i.test(effect))add("hpLoss","self");
-      if(/\b(?:gain|gains|give another player)\s+(?:\d+|X|half that much|that much|Block equal to|Block)\s*Block\b/i.test(effect)||/\b(?:gain|gains) Block equal to/i.test(effect)||/\bgive another player Block/i.test(effect))add("block");
+      if(/\b(?:gain|gains|give another player)\s+(?:\d+|X|half that much|that much|Block equal to|Block)\s*Block\b/i.test(effect)||/\b(?:gain|gains) Block equal to/i.test(effect)||/\bgive another player Block/i.test(effect)){
+        add("block");add("blockState",initialScope,{conditional:"Positive Block must still remain when the payoff measures it."});
+      }
+      if(/^Double your Block\.?$/i.test(effect))add("blockState","self",{conditional:"The owner must have positive Block to double."});
+      if(card.id==="BARRICADE"&&/Block is not removed at the start/i.test(sentence)){
+        add("blockState","self",{requires:needs.filter(n=>n.event==="blockState"&&n.evidence===sentence).map(n=>n.key),conditional:"This preserves existing Block across turn starts, not a new Block gain."});
+      }
+      if(card.id==="SHADOWMELD"||card.id==="UNMOVABLE"||card.id==="FASTEN"){
+        const dependency=needs.filter(n=>n.evidence===sentence&&["block","defendCard"].includes(n.event));
+        if(dependency.length)add("blockState","self",{requires:dependency.map(n=>n.key),conditional:"The modifier must be active before the qualifying gain; positive Block must remain. This does not imply a separate Block gain event."});
+      }
       if(/\b(?:gain|gains)\s+(?:\[E\]|\d+\s*\[E\]|X\s*\[E\])/i.test(effect)&&!/cannot gain/i.test(effect)){
         add("energy");
         add("energySpend",initialScope,{conditional:"The recipient must actually spend the Energy on qualifying cards; merely gaining it is not spending it."});
@@ -203,12 +252,15 @@
       }
       if(/\bsummon\s+(?:\d+|X)\b/i.test(effect)){
         add("summon");add("maxOsty",initialScope,{conditional:"Summoning increases max HP if Osty is already alive; otherwise it summons him."});
+        add("ostyCurrentHP",initialScope,{conditional:"Summoning must actually result in current HP, and Osty must retain that HP."});
       }
-      if(/\bOsty deals \d+ damage\b/i.test(effect))add("ostyAttack","self",{conditional:"Osty must be alive."});
+      if(/\bOsty heals \d+ HP\b/i.test(effect))add("ostyCurrentHP","self",{conditional:"Osty must actually recover HP and retain it until the payoff."});
+      if(/\bOsty deals \d+ damage\b/i.test(effect)||(/If Osty is alive/i.test(sentence)&&/\bhe deals \d+ damage/i.test(effect)))add("ostyAttack","self",{conditional:"Osty must be alive."+(card.id==="BONE_SHARDS"?" Bone Shards kills Osty after the attack; summon him again if a later effect needs him alive.":"")});
       if(/\bchannel(?:s)?\s+(?:\d+|X|Plasma|Lightning|Frost|Dark|Glass|a random)/i.test(effect)){
         add("channel");add("orb",initialScope,{conditional:"The Channeled Orb must remain in an Orb slot."});
         if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Frost\b/i.test(effect))add("frost",initialScope,{conditional:"Frost must remain available."});
         if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Lightning\b/i.test(effect))add("lightning");
+        if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Dark\b/i.test(effect))add("dark",initialScope,{conditional:"Dark must still be in an Orb slot."});
       }
       if(/\bevoke\s+(?:your|all of your|all|an Orb)/i.test(effect)){
         add("evoke","self",{conditional:"The player must have an Orb available."});
@@ -219,10 +271,15 @@
         const tail=effect.slice(effect.search(/\b(?:apply|applies)\s+/i));
         for(const [name,event,actor] of [["Poison","poison",null],["Doom","doom","applyDoom"],["Vulnerable","vulnerable","applyVulnerable"],["Weak","weak",null]]){
           if(new RegExp("\\b"+name+"\\b","i").test(tail)){
-            add(event,"enemy",{conditional:"The same relevant enemy must receive the effect."});
-            add("debuff",initialScope,{conditional:"The debuff must successfully apply to an enemy."});
-            if(actor)add(actor,initialScope,{conditional:"The debuff must actually apply to an enemy."});
-            add("debuffed","enemy",{conditional:"The enemy must still have the applied debuff."});
+            const ostyActor=/\bOsty (?:deals|applies)\b/i.test(effect);
+            const actorNote=ostyActor?" Osty must be alive.":"";
+            add(event,"enemy",{conditional:"The same relevant enemy must receive the effect."+actorNote});
+            // Osty is an explicit separate actor; don't infer the owner's application trigger without validation.
+            if(!ostyActor){
+              add("debuff",initialScope,{conditional:"The debuff must successfully apply to an enemy."});
+              if(actor)add(actor,initialScope,{conditional:"The debuff must actually apply to an enemy."});
+            }
+            add("debuffed","enemy",{conditional:"The enemy must still have the applied debuff."+actorNote});
           }
         }
       }
@@ -328,9 +385,9 @@
           const conditional=!!(p.conditional||n.conditional);
           const level=broad?"general":conditional?"conditional":"specific";
           const score=(broad?0:40)+(n.specific?15:0)+(conditional?0:10)+(p.requires.length?3:0);
-          const team=owner.mode==="cross"||p.scope==="ally"||n.scope==="other";
+          const team=owner.mode==="cross"||p.scope==="ally"||n.scope==="other"||isTeamCard(a)||isTeamCard(b);
           const link={from:a,to:b,event,p,n,mode:owner.mode,actor:owner.actor,team,level,score,
-            conditions:unique([p.conditional,n.conditional,special(a)?"Obtain the source token or special card first.":"",special(b)?"Obtain the payoff token or special card first.":""])};
+            conditions:unique([p.conditional,n.conditional,isTeamCard(a)?a.name+" is multiplayer-only.":"",isTeamCard(b)?b.name+" is multiplayer-only.":"",special(a)?"Obtain the source token or special card first.":"",special(b)?"Obtain the payoff token or special card first.":""])};
           const pair=a.id+"|"+b.id+"|"+owner.mode;
           if(!groups.has(pair))groups.set(pair,{from:a,to:b,mode:owner.mode,team,links:[]});
           groups.get(pair).links.push(link);
@@ -340,7 +397,7 @@
     const pairs=[...groups.values()].map(pair=>{
       const byEvent=new Map();
       for(const l of pair.links){
-        const k=l.event+"|"+l.n.key;
+        const k=l.event+"|"+l.n.key+"|"+l.p.requires.join(",");
         if(!byEvent.has(k)||byEvent.get(k).score<l.score)byEvent.set(k,l);
       }
       pair.links=[...byEvent.values()].sort((a,b)=>b.score-a.score||a.event.localeCompare(b.event));
@@ -399,7 +456,7 @@
     }
     return {profiles,cardById,pairs,find,chains,stats:{cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
   }
-  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain};
+  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.STS2SynergyEngine=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
