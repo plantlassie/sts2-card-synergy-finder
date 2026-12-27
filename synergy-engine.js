@@ -366,6 +366,170 @@
   }
   function unique(arr){return [...new Set(arr.filter(Boolean))];}
   function modeLabel(mode){return mode==="same"?"Same owner":"Different owners";}
+  // Ranking measures the specificity/strategic relevance of the interaction, not combat power.
+  const NAMED_EVENTS=new Set(["createSoul","playSoul","soulExhaust","shivExhaust","shivSetup","forge","sovereignBlade","dark","frost","evokeLightning","applyDoom","applyVulnerable","ostyCurrentHP","maxOsty","ostyAttack","ostyCard","etherealExhaust","playEthereal","createStatus","drawStatus","defendCard","strikeCard"]);
+  const GENERIC_EVENTS=new Set(["play","playAttack","playSkill","playPower","playCheap","expensivePlay","attackHit","attackDamage","energySpend"]);
+  function rateLink(link){
+    const {event,p,n,level}=link;
+    if(level==="general"||GENERIC_EVENTS.has(event))return {priority:12+(n.scope==="other"?5:0),tier:"general",rankReason:"Ordinary card plays, attacks or resource spending can meet this trigger."};
+    let priority=44, rankReason="A direct resource or event matches the responding effect.";
+    if(n.targetCard){
+      priority=95;rankReason="Targets the exact card required by the responding effect.";
+    }else if(event==="starGain"&&n.evidence.startsWith("Listed Star cost")){
+      priority=30;rankReason="Helps afford the card; this is resource support rather than a special interaction.";
+    }else if(event==="exhaust"&&/keyword/i.test(p.evidence)){
+      priority=46;rankReason="A card Exhausts itself through a common keyword; it contributes to general Exhaust-based payoffs.";
+    }else if(event==="zeroAttack"&&p.evidence.startsWith("Listed Energy cost")){
+      priority=54;rankReason="A listed zero-Energy Attack qualifies for the cost-specific modifier.";
+    }else if(["debuffed","debuff"].includes(event)){
+      priority=55;rankReason="An applicable debuff contributes to an effect that accepts several debuff types.";
+    }else if(NAMED_EVENTS.has(event)){
+      priority=77;rankReason="A named mechanic or narrowly defined card type matches the other card's effect.";
+    }else if(["poison","doom","vulnerable","weak","debuffed","debuff","hpLoss","discard","exhaust","zeroAttack","lightning"].includes(event)){
+      priority=67;rankReason="A specific state or deliberate action enables the payoff.";
+    }else if(event==="draw"&&n.specific){
+      priority=47;rankReason="Draws may include the required card, but the actual drawn card matters.";
+    }else if(event==="blockState"||event==="strength"||event==="channel"){
+      priority=54;rankReason="The payoff scales with an existing resource or a distinct Orb type.";
+    }else if(event==="draw"||event==="block"||event==="create"){
+      priority=49;rankReason="An explicit gain or creation feeds another card's trigger.";
+    }
+    if(n.specific&&!n.targetCard&&event!=="draw")priority+=5;
+    if(p.requires.length){priority+=8;rankReason+=" This source has a linked trigger or prerequisite.";}
+    if(!p.conditional&&!n.conditional)priority+=3;
+    if(special(link.from))priority-=4;
+    if(special(link.to))priority-=4;
+    return {priority,tier:priority>=65?"standout":"situational",rankReason};
+  }
+  const compareLinks=(a,b)=>b.priority-a.priority||b.score-a.score||a.event.localeCompare(b.event);
+  const compareEvidence=(a,b)=>b.score-a.score||b.priority-a.priority||a.event.localeCompare(b.event);
+  function rankPair(pair,order="quality",links=pair.links){
+    const sorted=[...links].sort(order==="evidence"?compareEvidence:compareLinks);
+    if(!sorted.length)return null;
+    const best=sorted[0], strongest=[...sorted].sort(compareLinks)[0];
+    return {...pair,links:sorted,level:best.level,score:best.score,priority:strongest.priority,tier:strongest.tier,rankReason:strongest.rankReason,team:sorted.some(l=>l.team)};
+  }
+  function rateGroup(group){
+    const priorities=group.links.map(l=>l.priority);
+    const priority=Math.round((Math.min(...priorities)+Math.max(...priorities))/2)+(group.kind==="chain"?12:3);
+    return {priority,tier:priority>=65?"standout":"situational",rankReason:group.kind==="chain"?"A middle effect explicitly depends on the first interaction, then supplies the next.":"One precise event can satisfy two independent payoffs."};
+  }
+  // Anti-synergies are separate, directed and conditional. They never turn a positive edge into a negative score.
+  function buildConflicts(profiles){
+    const conflicts=new Map(), byCard=new Map();
+    function add(from,to,kind,category,blocking,affected,reason,condition,advice,scope="self",severity="restriction"){
+      if(from.id===to.id)return;
+      // The event/recipient belongs to the affected card (to); the restriction belongs to from.
+      // Invert the positive matching helper to preserve the real recipient.
+      for(const owner of ownerModes(to,from,{scope},{scope:"self"})){
+        const mode=owner.mode,team=mode==="cross"||isTeamCard(from)||isTeamCard(to);
+        const actor=scope==="all"?(mode==="same"?"The same player owns both cards; ":"")+"Only the restricting player's share of an all-player effect is affected.":mode==="same"?"The same player owns both cards.":"The restricting player must be the affected card's chosen recipient.";
+        const key=[from.id,to.id,mode,kind].join("|");
+        if(conflicts.has(key))continue;
+        conflicts.set(key,{from,to,kind,category,blocking,affected,reason,condition,advice,mode,team,actor,severity,
+          conditions:unique([condition,isTeamCard(from)?from.name+" is multiplayer-only.":"",isTeamCard(to)?to.name+" is multiplayer-only.":"",special(from)?"Obtain the restricting special card first.":"",special(to)?"Obtain the affected token or special card first.":""])});
+      }
+    }
+    const directBlock=p=>p.event==="block"&&!/at the start|at the end|next turn|whenever|every time/i.test(p.evidence);
+    const fact=(profile,event,predicate=()=>true)=>profile.provides.find(p=>p.event===event&&predicate(p));
+    const need=(profile,event)=>profile.needs.find(n=>n.event===event);
+    for(const source of profiles){
+      const a=source.card;if(!playable(a))continue;
+      const lines=sentences(a.description);
+      const drawLock=lines.find(s=>/you cannot draw additional cards this turn/i.test(s));
+      const blockLock=lines.find(s=>/you cannot gain Block from cards for \d+ turns/i.test(s));
+      const ostyDeath=lines.find(s=>/\bOsty dies\b|if Osty is alive, he dies/i.test(s));
+      const focusLoss=lines.find(s=>/(?:^|,\s*)lose \d+ Focus this turn/i.test(s));
+      const costReduction=lines.find(s=>/ALL cards in your Hand are free to play this turn|Skills cost 0 \[E\]|reduce the cost of ALL cards in your Hand to 1|the next (?:Skill|Power|Attack|Ethereal card) you play costs 0 \[E\]|first \d+ cards you play each turn are free/i.test(s));
+      const exhaustEffect=lines.find(s=>/exhaust your Hand|exhaust all non-Attack cards in your Hand|whenever you play a Skill, Exhaust it/i.test(s));
+      const putIntoPile=lines.find(s=>/(?:\badd\b[^.]*\binto|\bput\b[^.]*\bon top of) your Draw Pile/i.test(s));
+      if(![drawLock,blockLock,ostyDeath,focusLoss,costReduction,exhaustEffect,putIntoPile].some(Boolean))continue;
+      for(const target of profiles){
+        const b=target.card;if(!playable(b)||a.id===b.id)continue;
+        if(drawLock){
+          // A same-turn lock cannot suppress an explicitly deferred next-turn draw.
+          const draw=fact(target,"draw",p=>!/\bnext turn\b|at the start of (?:your|the next) turn|at the start of each turn/i.test(p.evidence));
+          const drawNeed=need(target,"draw")||need(target,"drawStatus");
+          if(draw){
+            add(a,b,"draw-lock","Additional draws blocked",drawLock,draw.evidence,
+              "Additional draws for the restricted player fail while the restriction is active.",
+              "The draw must happen after the restriction begins, within that player's turn. "+draw.conditional,
+              "Resolve the extra draw first, or use it on a later turn.",draw.scope,/creation alone|actually play the Soul/i.test(draw.conditional)?"tradeoff":"restriction");
+          }else if(drawNeed){
+            const all=drawNeed.scope==="any";
+            add(a,b,"draw-trigger","Draw payoff limited",drawLock,drawNeed.evidence,
+              all?"The restricted player's missing draws cannot advance the shared threshold; other players' draws still count.":"Fewer successful draws can mean fewer triggers or a smaller payoff.",
+              "The draw-dependent effect must overlap with the restriction; earlier successful draws still count where relevant.",
+              "Trigger the draw effects before the restriction, or wait until another turn.",all?"all":"self","tradeoff");
+          }
+          if(b.id==="GRAND_FINALE")add(a,b,"empty-pile-draw","Emptying the draw pile",drawLock,b.description,
+            "Preventing additional draws can make it harder to empty the draw pile for Grand Finale.",
+            "Only a problem if cards remain in the owner's draw pile and further draws are needed.",
+            "Empty the draw pile before enabling the draw restriction.","self","tradeoff");
+        }
+        if(blockLock){
+          // Card-sourced immediate Block only. Powers, delayed effects, and Frost can have different source attribution.
+          const block= ["Attack","Skill"].includes(b.type)?target.provides.find(directBlock):null;
+          if(block)add(a,b,"block-lock","Card Block blocked",blockLock,block.evidence,
+            "This direct card-supplied Block can be prevented during the restriction.",
+            "The affected player must be receiving Block from this card while the restriction is active. "+block.conditional,
+            "Gain the other Block before Panic Button, or wait for the restriction to expire.",block.scope);
+          else if(b.id==="UNMOVABLE")add(a,b,"block-trigger","Card Block trigger limited",blockLock,b.description,
+            "Preventing Block from cards can prevent the qualifying gain that Unmovable modifies.",
+            "The restriction and Unmovable's first qualifying gain must overlap.",
+            "Use qualifying Block before the restriction or after it expires.","self","tradeoff");
+        }
+        if(ostyDeath){
+          const attack=fact(target,"ostyAttack"), hpNeed=need(target,"maxOsty")||need(target,"ostyCurrentHP");
+          // A card explicitly summoning before its own attack can restore Osty; don't assume it needs a living Osty already.
+          const summonBefore=/summon \d+[\s\S]*Osty deals/i.test(b.description);
+          if((attack||hpNeed)&&!summonBefore)add(a,b,"osty-death","Osty unavailable",ostyDeath,attack?.evidence||hpNeed.evidence,
+            "The owner's Osty is killed, so later Osty attacks or living-HP payoffs cannot rely on the previous Osty.",
+            "The death must resolve before the affected effect, and Osty must not have been summoned again.",
+            "Use the Osty attack or HP payoff first, then sacrifice him; resummon before using another.","self");
+        }
+        if(focusLoss){
+          const orb=fact(target,"channel",p=>/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?(?:Frost|Lightning|Dark|Glass)\b/i.test(p.evidence));
+          if(orb)add(a,b,"focus-loss","Orb effectiveness reduced",focusLoss,orb.evidence,
+            "Lower Focus can reduce the effectiveness of Focus-sensitive Orbs. Dark's passive growth is affected, not already stored damage.",
+            "The affected Orb must activate while the temporary Focus loss is in effect; Channeling itself is not weakened. Plasma is excluded.",
+            "Resolve the relevant Orb effect before losing Focus, or let the temporary loss expire.","self","tradeoff");
+          else {
+            const evoke=fact(target,"evoke");
+            if(evoke)add(a,b,"focus-loss","Orb effectiveness reduced",focusLoss,evoke.evidence,
+              "An Evoked Focus-sensitive Orb may produce less Block or damage while Focus is reduced.",
+              "The actual Evoked Orb must be Focus-sensitive and the reduction must still apply. Plasma and Dark's already stored damage are not assumed to be reduced.",
+              "Evoke qualifying Orbs before losing Focus, or after the temporary loss expires.","self","tradeoff");
+          }
+        }
+        if(costReduction){
+          const spendNeed=need(target,"energySpend"), expensiveNeed=need(target,"expensivePlay");
+          if(spendNeed||expensiveNeed)add(a,b,"energy-cost","Energy-spend payoff reduced",costReduction,(spendNeed||expensiveNeed).evidence,
+            spendNeed?"A cheaper or free qualifying play spends less Energy, so it contributes less to the Energy-spent payoff.":"A qualifying card made cheaper may no longer meet the stated cost threshold.",
+            spendNeed?"Only reduced costs for qualifying plays matter. Extra plays may offset the lost spending; this is not a net-power judgment.":"Only if the affected card would otherwise meet the threshold and the game checks its reduced cost; exact trigger semantics may need an in-game test.",
+            "Spend the needed Energy or play a qualifying costly card before applying the discount, where possible.","self","tradeoff");
+        }
+        if(exhaustEffect){
+          const retrieve=sentences(b.description).find(s=>/\b(?:put|play)\b[^.]*\bfrom your Discard Pile/i.test(s));
+          const attacksOnly=retrieve&&/\bAttacks?\b/i.test(retrieve);
+          const nonAttackOnly=/non-Attack/i.test(exhaustEffect)||/play a Skill/i.test(exhaustEffect);
+          if(retrieve&&!(attacksOnly&&nonAttackOnly))add(a,b,"exhaust-retrieval","Discard-pile retrieval lost",exhaustEffect,retrieve,
+            "An Exhausted card is not in the Discard Pile for this retrieval effect.",
+            "The actual card you intended to retrieve must be one of the cards Exhausted by this effect. Other eligible cards may still be retrieved.",
+            "Retrieve and use the intended card before Exhausting it, or choose another target.","self","tradeoff");
+        }
+        if(putIntoPile&&b.id==="GRAND_FINALE")add(a,b,"fill-draw-pile","Draw pile must be empty",putIntoPile,b.description,
+          "If this effect leaves a card in the draw pile, Grand Finale cannot be played until it is empty again.",
+          "The added or returned card must still be in the owner's draw pile when Grand Finale is attempted.",
+          "Play Grand Finale before refilling the pile, or empty the pile again.","self");
+      }
+    }
+    const values=[...conflicts.values()];
+    const sort=(a,b)=>(a.severity==="restriction"?0:1)-(b.severity==="restriction"?0:1)||a.category.localeCompare(b.category)||a.from.name.localeCompare(b.from.name)||a.to.name.localeCompare(b.to.name)||a.mode.localeCompare(b.mode);
+    for(const c of values){for(const id of [c.from.id,c.to.id]){if(!byCard.has(id))byCard.set(id,[]);byCard.get(id).push(c);}}
+    for(const list of byCard.values())list.sort(sort);
+    return {conflicts:values,findConflicts:id=>byCard.get(id)||[]};
+  }
   function build(cards){
     const profiles=cards.map(compile), cardById=new Map(cards.map(c=>[c.id,c]));
     const providers=new Map(), consumers=new Map(), outgoing=new Map(), incoming=new Map();
@@ -388,6 +552,7 @@
           const team=owner.mode==="cross"||p.scope==="ally"||n.scope==="other"||isTeamCard(a)||isTeamCard(b);
           const link={from:a,to:b,event,p,n,mode:owner.mode,actor:owner.actor,team,level,score,
             conditions:unique([p.conditional,n.conditional,isTeamCard(a)?a.name+" is multiplayer-only.":"",isTeamCard(b)?b.name+" is multiplayer-only.":"",special(a)?"Obtain the source token or special card first.":"",special(b)?"Obtain the payoff token or special card first.":""])};
+          Object.assign(link,rateLink(link));
           const pair=a.id+"|"+b.id+"|"+owner.mode;
           if(!groups.has(pair))groups.set(pair,{from:a,to:b,mode:owner.mode,team,links:[]});
           groups.get(pair).links.push(link);
@@ -398,14 +563,13 @@
       const byEvent=new Map();
       for(const l of pair.links){
         const k=l.event+"|"+l.n.key+"|"+l.p.requires.join(",");
-        if(!byEvent.has(k)||byEvent.get(k).score<l.score)byEvent.set(k,l);
+        if(!byEvent.has(k)||compareLinks(l,byEvent.get(k))<0)byEvent.set(k,l);
       }
-      pair.links=[...byEvent.values()].sort((a,b)=>b.score-a.score||a.event.localeCompare(b.event));
-      pair.score=pair.links[0].score;pair.level=pair.links[0].level;pair.team=pair.links.some(l=>l.team);
+      Object.assign(pair,rankPair(pair,"quality",[...byEvent.values()]));
       put(outgoing,pair.from.id,pair);put(incoming,pair.to.id,pair);
       return pair;
     });
-    const sort=(a,b)=>b.score-a.score||a.from.name.localeCompare(b.from.name)||a.to.name.localeCompare(b.to.name)||a.mode.localeCompare(b.mode);
+    const sort=(a,b)=>b.priority-a.priority||b.score-a.score||a.from.name.localeCompare(b.from.name)||a.to.name.localeCompare(b.to.name)||a.mode.localeCompare(b.mode);
     for(const v of outgoing.values())v.sort(sort);
     for(const v of incoming.values())v.sort(sort);
 
@@ -428,7 +592,8 @@
             const key=[first.from.id,middle,next.to.id,first.mode,next.mode].join("|");
             const score=a.score+b.score;
             const candidate={kind:"chain",cards:[first.from,first.to,next.to],links:[a,b],modes:[first.mode,next.mode],team:a.team||b.team,score};
-            if(!results.has(key)||results.get(key).score<score)results.set(key,candidate);
+            Object.assign(candidate,rateGroup(candidate));
+            if(!results.has(key)||results.get(key).priority<candidate.priority)results.set(key,candidate);
           }
         }
       }
@@ -448,15 +613,17 @@
             const key=["shared",source,...[first.to.id+"|"+first.mode,second.to.id+"|"+second.mode].sort()].join("|");
             const score=a.score+b.score;
             const candidate={kind:"shared",cards:[first.from,first.to,second.to],links:[a,b],modes:[first.mode,second.mode],team:a.team||b.team,score};
-            if(!results.has(key)||results.get(key).score<score)results.set(key,candidate);
+            Object.assign(candidate,rateGroup(candidate));
+            if(!results.has(key)||results.get(key).priority<candidate.priority)results.set(key,candidate);
           }
         }
       }
-      return [...results.values()].sort((a,b)=>b.score-a.score||a.cards.map(c=>c.name).join("|").localeCompare(b.cards.map(c=>c.name).join("|")));
+      return [...results.values()].sort((a,b)=>b.priority-a.priority||b.score-a.score||a.cards.map(c=>c.name).join("|").localeCompare(b.cards.map(c=>c.name).join("|")));
     }
-    return {profiles,cardById,pairs,find,chains,stats:{cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
+    const anti=buildConflicts(profiles);
+    return {profiles,cardById,pairs,find,chains,...anti,stats:{conflicts:anti.conflicts.length,cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
   }
-  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard};
+  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard,rankPair,rateLink,rateGroup,buildConflicts};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.STS2SynergyEngine=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
