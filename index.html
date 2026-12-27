@@ -192,7 +192,7 @@
     .auto-selected h3 { margin: 4px 0 6px; font-size: 21px; }
     .auto-selected .desc { margin: 6px 0 0; }
     .auto-section-title { font-size: 18px; margin: 23px 0 8px; color: #f5e9d4; }
-    .auto-filter-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 13px 0; align-items: end; }
+    .auto-filter-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 13px 0; align-items: end; }
     .auto-filter-grid select { font-size: 12px; }
     .auto-status { margin: 11px 0 15px; color: var(--muted); font-size: 12px; line-height: 1.5; }
     .auto-category { margin: 20px 0; }
@@ -216,6 +216,14 @@
     .auto-arrow span { color: var(--accent); padding: 0 3px; }
     .auto-meta { display: flex; flex-wrap: wrap; gap: 5px; }
     .auto-meta .tag { font-size: 10px; line-height: 1.1; }
+    .auto-priority { border-color: #4a716d; color: #b6e7db; background: #183a3a; }
+    .auto-warning { border-color: #7f4d4f; color: #ffd0c5; background: #38242d; }
+    .auto-conflict { border-left: 3px solid #d68a7b; background: linear-gradient(120deg,#2a222e,#15202e); }
+    .auto-conflict .auto-arrow,.auto-conflict .auto-arrow span { color: #ffc2ae; }
+    .auto-conflict .auto-advice { color: #bce4cb; font-size: 12px; line-height: 1.5; margin: 8px 0 3px; }
+    .auto-conflict-section { border-top: 1px solid #6a4247; padding-top: 14px; }
+    .auto-conflict-section h4 { color: #ffb9a9; }
+    .auto-rank-note { font-size: 11px; line-height: 1.4; color: var(--muted); margin: 7px 0 0; }
     .auto-reason { color: #d7e0ec; font-size: 13px; line-height: 1.5; margin: 9px 0 3px; }
     .auto-direction { color: var(--muted); font-size: 11px; margin: 5px 0 0; }
     .auto-details { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 9px; font-size: 12px; }
@@ -291,11 +299,13 @@
       <section id="auto-section" aria-label="Automatic synergy candidates">
         <div id="auto-controls" hidden>
           <h3 class="auto-section-title">Automatic candidates</h3>
-          <p class="auto-section-desc">These rules read card text, actual event types, and who performs the event. Unspecified player triggers are treated as owner-only, and different character-specific card pools as different owners. Arrows show source event → responding effect, not necessarily play order.</p>
+          <p class="auto-section-desc">These rules read card text, actual event types, and who performs the event. Unspecified player triggers are treated as owner-only, and different character-specific card pools as different owners. Arrows show the source → affected card, not necessarily play order. Synergy quality ranks how specific and useful a mechanical link is to explore, not how powerful a card is. Anti-synergies describe conditional conflicts and ways to avoid them.</p>
           <div class="auto-filter-grid">
-            <div><label for="auto-direction">Direction</label><select id="auto-direction"><option value="">Both directions</option><option value="out">Selected supplies event</option><option value="in">Selected responds to event</option></select></div>
+            <div><label for="auto-direction">Direction</label><select id="auto-direction"><option value="">Both directions</option><option value="out">Selected affects other card</option><option value="in">Other card affects selected</option></select></div>
             <div><label for="auto-scope">Ownership</label><select id="auto-scope"><option value="">Any ownership</option><option value="same">Solo-compatible (same owner)</option><option value="cross">Different players</option><option value="team">Co-op required</option></select></div>
             <div><label for="auto-character">Other card's character</label><select id="auto-character"><option value="">All characters</option></select></div>
+            <div><label for="auto-kind">Results</label><select id="auto-kind"><option value="">Synergies and conflicts</option><option value="positive">Synergies only</option><option value="negative">Anti-synergies only</option></select></div>
+            <div><label for="auto-order">Rank by</label><select id="auto-order"><option value="">Synergy quality</option><option value="evidence">Evidence certainty</option></select></div>
             <div><label for="auto-depth">Combination size</label><select id="auto-depth"><option value="">All sizes</option><option value="pairs">Two cards</option><option value="groups">Three cards</option></select></div>
           </div>
           <button class="reset" id="auto-reset" type="button">Clear synergy filters</button>
@@ -303,7 +313,7 @@
         <p id="auto-status" class="auto-status" role="status"></p>
         <div id="auto-results"></div>
       </section>
-      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible. Automatic matching uses base card text. Co-op-only availability follows the <a href="https://slaythespire.wiki.gg/wiki/Category:Multiplayer-only_cards_(StS2)" target="_blank" rel="noopener noreferrer">multiplayer card list</a> for cards in this catalogue.</p>
+      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by combat power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible. Automatic matching uses base card text; anti-synergies are conditional tradeoffs, not deck-building prohibitions. Co-op-only availability follows the <a href="https://slaythespire.wiki.gg/wiki/Category:Multiplayer-only_cards_(StS2)" target="_blank" rel="noopener noreferrer">multiplayer card list</a> for cards in this catalogue.</p>
     </section>
 
     <section id="results" aria-live="polite">
@@ -317,7 +327,7 @@
     <br>Card data and artwork source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
 
-  <script src="synergy-engine.js?v=2"></script>
+  <script src="synergy-engine.js?v=3"></script>
   <script>
     (() => {
       "use strict";
@@ -1000,7 +1010,7 @@
       let autoSelection = "";
       let autoGroups = [];
       const AUTO_PAGE = 8;
-      const autoLimits = {specific:AUTO_PAGE, conditional:AUTO_PAGE, general:6, groups:6};
+      const autoLimits = {standout:AUTO_PAGE,situational:AUTO_PAGE,specific:AUTO_PAGE,conditional:AUTO_PAGE,general:6,groups:6,conflicts:6};
       const autoControls = document.getElementById("auto-controls");
       const autoOutput = document.getElementById("auto-results");
       const selectedInfo = document.getElementById("selected-info");
@@ -1009,8 +1019,10 @@
       const autoScope = document.getElementById("auto-scope");
       const autoCharacter = document.getElementById("auto-character");
       const autoDepth = document.getElementById("auto-depth");
+      const autoKind = document.getElementById("auto-kind");
+      const autoOrder = document.getElementById("auto-order");
       function resetAutoLimits() {
-        Object.assign(autoLimits,{specific:AUTO_PAGE,conditional:AUTO_PAGE,general:6,groups:6});
+        Object.assign(autoLimits,{standout:AUTO_PAGE,situational:AUTO_PAGE,specific:AUTO_PAGE,conditional:AUTO_PAGE,general:6,groups:6,conflicts:6});
       }
       function eventName(event) { return window.STS2SynergyEngine?.EVENTS[event] || event; }
       function ownershipText(link) {
@@ -1033,6 +1045,12 @@
           '</p><p><strong>Who:</strong> '+safeText(link.actor)+'</p><p><strong>Why:</strong> '+safeText(link.n.reason)+
           '</p>'+(requirements?'<ul class="auto-conditions">'+requirements+'</ul>':'')+'</div>';
       }
+      function evidenceText(level) {
+        return level==="specific"?"Direct text match":level==="conditional"?"Conditional":"General action";
+      }
+      function qualityLabel(tier) {
+        return tier==="standout"?"Standout":tier==="situational"?"Situational":"General";
+      }
       function renderPair(pair,selectedId) {
         const other=pair.from.id===selectedId?pair.to:pair.from;
         const direction=pair.from.id===selectedId?"Selected card supplies the event":"Selected card responds to the event";
@@ -1042,8 +1060,10 @@
           safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
           '<div class="auto-arrow">'+safeText(pair.from.name)+' <span aria-hidden="true">→</span><span class="sr-only"> to </span> '+safeText(pair.to.name)+'</div>'+
           '<div class="auto-meta"><span class="tag keyword">'+safeText(eventName(link.event))+'</span><span class="tag">'+safeText(ownershipText(link))+'</span>'+
+          '<span class="tag '+(pair.tier==="standout"?'auto-priority':'')+'">'+safeText(qualityLabel(pair.tier))+'</span>'+
+          '<span class="tag">'+safeText(evidenceText(link.level))+'</span>'+
           (pair.links.length>1?'<span class="tag">'+pair.links.length+' event links</span>':'')+'</div>'+
-          '<p class="auto-reason">'+safeText(link.n.reason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
+          '<p class="auto-reason">'+safeText(link.n.reason)+'</p><p class="auto-rank-note">'+safeText(link.rankReason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
           '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
           '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+
           describeMechanics(other,other.description)+pair.links.map(explainLink).join("")+'</details></article>';
@@ -1055,10 +1075,31 @@
           group.cards[0].name+" supplies "+eventName(group.links[0].event).toLowerCase()+"; "+group.cards[1].name+
           " can respond with "+eventName(group.links[1].event).toLowerCase()+", which "+group.cards[2].name+" uses.";
         return '<article class="auto-group"><div class="auto-group-top"><span class="tag keyword">'+safeText(kind)+'</span><span class="tag">'+
-          (group.team?'Co-op required':'Same owner')+'</span></div><div class="auto-group-cards">'+
+          (group.team?'Co-op required':'Same owner')+'</span><span class="tag '+(group.tier==="standout"?'auto-priority':'')+'">'+safeText(qualityLabel(group.tier))+'</span></div><div class="auto-group-cards">'+
           group.cards.map((c,i)=> (i>0?'<span class="auto-group-arrow" aria-hidden="true">'+(group.kind==="shared"&&i===2?'+':'→')+'</span>':'')+autoCardMini(c,selectedId)).join("")+
-          '</div><p class="auto-reason">'+safeText(sentence)+'</p><details class="auto-details"><summary>Evidence and ownership requirements</summary>'+
+          '</div><p class="auto-reason">'+safeText(sentence)+'</p><p class="auto-rank-note">'+safeText(group.rankReason)+'</p><details class="auto-details"><summary>Evidence and ownership requirements</summary>'+
           group.links.map(explainLink).join("")+'<p class="subtle">All relevant effects must be active at the right time. This is an automatic candidate, not a confirmed in-game sequence.</p></details></article>';
+      }
+      function renderConflict(conflict,selectedId) {
+        const other=conflict.from.id===selectedId?conflict.to:conflict.from;
+        const direction=conflict.from.id===selectedId?"Selected card can interfere with the other":"The other card can interfere with the selected card";
+        const requirements=conflict.conditions.map(item=>'<li>'+safeText(item)+'</li>').join("");
+        return '<article class="auto-pair auto-conflict" data-character="'+characterTheme(other)+'"><div class="auto-pair-main">'+
+          cardArtwork(other,"auto-thumb")+'<div class="auto-pair-copy"><div class="auto-card-title"><div><div class="auto-char">'+
+          safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
+          '<div class="auto-arrow">'+safeText(conflict.from.name)+' <span aria-hidden="true">⊣</span><span class="sr-only"> interferes with </span> '+safeText(conflict.to.name)+'</div>'+
+          '<div class="auto-meta"><span class="tag auto-warning">'+safeText(conflict.category)+'</span><span class="tag">'+safeText(ownershipText(conflict))+'</span><span class="tag">'+(conflict.severity==="restriction"?"Restriction":"Tradeoff")+'</span></div>'+
+          '<p class="auto-reason">'+safeText(conflict.reason)+'</p><p class="auto-advice"><strong>How to avoid it:</strong> '+safeText(conflict.advice)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
+          '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
+          '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+describeMechanics(other,other.description)+
+          '<div class="auto-evidence"><p><strong>Restricting text:</strong> '+safeText(descriptionText(conflict.blocking))+'</p><p><strong>Affected text:</strong> '+safeText(descriptionText(conflict.affected))+'</p>'+
+          '<p><strong>Who:</strong> '+safeText(conflict.actor)+'</p><ul class="auto-conditions">'+requirements+'</ul></div></details></article>';
+      }
+      function conflictFilter(conflict,selectedId) {
+        if(autoDirection.value==="out"&&conflict.from.id!==selectedId)return false;
+        if(autoDirection.value==="in"&&conflict.to.id!==selectedId)return false;
+        const other=conflict.from.id===selectedId?conflict.to:conflict.from;
+        return (!autoCharacter.value||String(other.color)===autoCharacter.value)&&scopeLink(conflict);
       }
       function scopeLink(link) {
         const scope=autoScope.value;
@@ -1074,7 +1115,7 @@
         if(autoCharacter.value&&String(other.color)!==autoCharacter.value)return null;
         const links=pair.links.filter(scopeLink);
         if(!links.length)return null;
-        return {...pair,links,level:links[0].level,score:links[0].score};
+        return window.STS2SynergyEngine.rankPair(pair,autoOrder.value||"quality",links);
       }
       function groupFilter(group,selectedId) {
         const slot=group.cards.findIndex(c=>c.id===selectedId);
@@ -1094,7 +1135,7 @@
           (items.length>autoLimits[key]?'<button class="reset auto-more" type="button" data-more="'+key+'">Show '+Math.min(20,items.length-autoLimits[key])+
             ' more ('+autoLimits[key]+' of '+items.length+' shown)</button>':'');
         if(closed)return '<details class="auto-category auto-collapsible" data-auto-category="'+key+'"><summary>'+safeText(title)+' <span>'+items.length+'</span></summary>'+content+'</details>';
-        return '<section class="auto-category"><h4>'+safeText(title)+' <span>'+items.length+'</span></h4>'+content+'</section>';
+        return '<section class="auto-category'+(key==='conflicts'?' auto-conflict-section':'')+'"><h4>'+safeText(title)+' <span>'+items.length+'</span></h4>'+content+'</section>';
       }
       function renderAutomatic(selected) {
         if(!autoIndex){
@@ -1105,25 +1146,36 @@
           autoSelection=selected.id;resetAutoLimits();autoGroups=autoIndex.chains(selected.id);
         }
         autoControls.hidden=false;
-        const depth=autoDepth.value;
-        const pairs=depth==="groups"?[]:autoIndex.find(selected.id).map(p=>pairFilter(p,selected.id)).filter(Boolean).sort((a,b)=>b.score-a.score);
-        const groups=depth==="pairs"?[]:autoGroups.filter(g=>groupFilter(g,selected.id));
-        const counts={specific:[],conditional:[],general:[]};
-        for(const p of pairs)counts[p.level].push(p);
-        autoStatus.textContent=pairs.length+" two-card candidate"+(pairs.length===1?"":"s")+" · "+groups.length+" three-card candidate"+(groups.length===1?"":"s")+
-          " in this view. These are automatically inferred, not playtested.";
-        if(!pairs.length&&!groups.length){
-          autoOutput.innerHTML='<div class="empty">No automatic candidates match these filters. The rules do not cover every possible card interaction.</div>';return;
+        const depth=autoDepth.value, kind=autoKind.value, order=autoOrder.value;
+        const compare=order==="evidence"?(a,b)=>b.score-a.score||b.priority-a.priority:(a,b)=>b.priority-a.priority||b.score-a.score;
+        const pairs=depth==="groups"||kind==="negative"?[]:autoIndex.find(selected.id).map(p=>pairFilter(p,selected.id)).filter(Boolean).sort(compare);
+        const groups=depth==="pairs"||kind==="negative"?[]:autoGroups.filter(g=>groupFilter(g,selected.id)).sort(compare);
+        const conflicts=depth==="groups"||kind==="positive"?[]:autoIndex.findConflicts(selected.id).filter(c=>conflictFilter(c,selected.id));
+        const counts={specific:[],conditional:[],standout:[],situational:[],general:[]};
+        for(const pair of pairs)counts[order==="evidence"?pair.level:pair.tier].push(pair);
+        const summaries=[];
+        if(kind!=="negative")summaries.push(pairs.length+" two-card synerg"+(pairs.length===1?"y":"ies"),groups.length+" three-card combination"+(groups.length===1?"":"s"));
+        if(kind!=="positive")summaries.push(conflicts.length+" potential conflict"+(conflicts.length===1?"":"s"));
+        autoStatus.textContent=summaries.join(" · ")+" in this view. Automatically inferred, not playtested.";
+        if(!pairs.length&&!groups.length&&!conflicts.length){
+          autoOutput.innerHTML='<div class="empty">'+(depth==="groups"&&kind==="negative"?"Anti-synergies currently compare two cards. Change combination size to see conflicts.":"No candidates match these filters. Missing results do not prove an interaction is impossible.")+'</div>';return;
         }
-        // Preserve the general section when the user expands a page of more results.
+        // Keep general actions collapsed unless explicitly opened or they are the only positive results.
         const openGeneral=autoOutput.querySelector('details[data-auto-category="general"]')?.open;
-        autoOutput.innerHTML=
-          groupSection("specific","Specific text matches","The source explicitly provides the event or state named by the responding card. Timing and actual resolution still matter.",counts.specific,p=>renderPair(p,selected.id))+
-          groupSection("conditional","Conditional interactions","An additional action, target, timing, resource, or other precondition must be satisfied.",counts.conditional,p=>renderPair(p,selected.id))+
-          groupSection("groups","Three-card combinations","A trigger can feed two effects, or one effect can supply the next trigger. Check all ownership and timing conditions.",groups.slice(0),g=>renderAutoGroup(g,selected.id))+
-          groupSection("general","General enablers","Ordinary actions such as playing a Skill or dealing attack damage can satisfy a trigger; these are usually less informative than specific combinations.",counts.general,p=>renderPair(p,selected.id),true);
+        const render=p=>renderPair(p,selected.id);
+        const first=order==="evidence"?
+          groupSection("specific","Direct text matches","The source explicitly provides the event or state named by the responding card. Timing and resolution still matter.",counts.specific,render):
+          groupSection("standout","Standout synergies","Precise mechanics, named resources, or exact card requirements make these more interesting to explore. Some still require timing or other actions.",counts.standout,render);
+        const second=order==="evidence"?
+          groupSection("conditional","Conditional interactions","An additional action, target, timing, resource, or precondition must be satisfied.",counts.conditional,render):
+          groupSection("situational","Situational and resource synergies","Resource support and less targeted effects can help, especially in the right circumstances.",counts.situational,render);
+        autoOutput.innerHTML=first+
+          groupSection("conflicts","Potential anti-synergies","These effects can interfere under the listed conditions, but may work together with different timing or targets. The advice explains how to avoid the conflict.",conflicts,c=>renderConflict(c,selected.id))+
+          groupSection("groups","Three-card combinations","Causal chains and shared triggers, ranked by the specificity of their links.",groups,g=>renderAutoGroup(g,selected.id))+
+          second+
+          groupSection("general","General enablers","Ordinary card plays, attacks, and spending can satisfy triggers. These are shown separately so they don't crowd out precise interactions.",counts.general,render,true);
         const gen=autoOutput.querySelector('details[data-auto-category="general"]');
-        if(gen&&(openGeneral||(!counts.specific.length&&!counts.conditional.length&&!groups.length)))gen.open=true;
+        if(gen&&(openGeneral||(!first&&!second&&!groups.length)))gen.open=true;
       }
       function renderSelectedCard(card) {
         selectedInfo.innerHTML='<div class="auto-selected" data-character="'+characterTheme(card)+'">'+cardArtwork(card,"auto-selected-art")+
@@ -1135,11 +1187,11 @@
         autoSelection="";autoGroups=[];
       }
       function bindAutomaticControls() {
-        [autoDirection,autoScope,autoCharacter,autoDepth].forEach(control=>control.addEventListener("change",()=>{
+        [autoDirection,autoScope,autoCharacter,autoDepth,autoKind,autoOrder].forEach(control=>control.addEventListener("change",()=>{
           resetAutoLimits();const selected=findSelectedCard();if(selected)renderAutomatic(selected);
         }));
         document.getElementById("auto-reset").addEventListener("click",()=>{
-          [autoDirection,autoScope,autoCharacter,autoDepth].forEach(control=>{control.value="";});
+          [autoDirection,autoScope,autoCharacter,autoDepth,autoKind,autoOrder].forEach(control=>{control.value="";});
           resetAutoLimits();const selected=findSelectedCard();if(selected)renderAutomatic(selected);
         });
         autoOutput.addEventListener("click",event=>{
