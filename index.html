@@ -207,6 +207,20 @@
     .party-assignment strong { color: #d1eee9; }
     @media(max-width:730px){.party-roster{grid-template-columns: repeat(2,minmax(0,1fr));}.party-size-control{max-width:100%;}.party-box{padding:12px;}}
     .auto-section-title { font-size: 18px; margin: 23px 0 8px; color: #f5e9d4; }
+    .version-box { padding: 14px; margin: 13px 0; border: 1px solid #3c5366; border-radius: 11px; background: #121e2b; }
+    .version-box[hidden], .version-diff[hidden] { display: none; }
+    .version-box h3 { margin: 0 0 10px; font-size: 16px; }
+    .version-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+    .version-box p, .version-diff p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .version-diff { margin: 12px 0 20px; padding: 14px; border: 1px solid #496c5c; border-radius: 11px; background: #14241f; }
+    .version-diff h4 { margin: 0; font-size: 15px; }
+    .version-diff details { margin-top: 10px; }
+    .version-diff summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+    .version-diff ul { margin: 8px 0 0; padding-left: 21px; font-size: 13px; line-height: 1.65; }
+    .version-added { background: #244536; color: #a6e3ba; border: 1px solid #497d61; }
+    .version-note { font-size: 12px; color: #a6e3ba; margin: 7px 0; }
+    .version-warning { font-size: 12px; color: #f1cc8d; margin: 7px 0; }
+    @media(max-width:520px){ .version-grid { grid-template-columns: 1fr; } .version-box,.version-diff { padding: 11px; } }
     .auto-filter-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 13px 0; align-items: end; }
     .auto-filter-grid select { font-size: 12px; }
     .auto-status { margin: 11px 0 15px; color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -298,7 +312,7 @@
       <h2>Find card synergies</h2>
       <p class="muted">Choose a card to see researched pathways and automatically discovered candidates, including what supplies an event and what responds to it.</p>
       <section class="party-box" aria-label="Party composition">
-        <div class="party-heading"><div><h3>Party composition</h3><p>Choose the characters in your run. Multiple players can use the same character; Eligible Colorless cards can belong to any player. Character-specific pools use normal access rules, not rare cross-character acquisitions.</p></div>
+        <div class="party-heading"><div><h3>Party composition</h3><p>Choose the characters in your run. Multiple players can use the same character; eligible Colorless cards can belong to any player. Character-specific pools use normal access rules, not rare cross-character acquisitions.</p></div>
           <div class="party-size-control"><label for="party-size">Party size</label><select id="party-size"><option value="">Any party — unfiltered</option><option value="1">Solo (1 player)</option><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div>
         </div>
         <div class="party-roster" id="party-roster" hidden></div>
@@ -315,7 +329,16 @@
           <div id="pathway-card-grid" class="pathway-card-grid"></div>
         </div>
       </details>
+      <section class="version-box" id="version-controls" aria-label="Card versions" hidden>
+        <h3>Card versions</h3>
+        <div class="version-grid">
+          <div><label for="selected-version">Selected card</label><select id="selected-version"><option value="base">Base card</option><option value="upgraded">Upgraded (+)</option></select></div>
+          <div><label for="other-version">Other cards</label><select id="other-version"><option value="base">Base cards</option><option value="upgraded">Upgraded where data exists (+)</option></select></div>
+        </div>
+        <p id="version-context"></p>
+      </section>
       <div id="selected-info"></div>
+      <section id="version-diff" class="version-diff" aria-label="Changes compared with base cards" hidden></section>
       <div id="synergy-results">
         <div class="empty">Choose a card after the catalogue loads to explore its possible synergies.</div>
       </div>
@@ -336,7 +359,7 @@
         <p id="auto-status" class="auto-status" role="status"></p>
         <div id="auto-results"></div>
       </section>
-      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by combat power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible. Automatic matching uses base card text; anti-synergies are conditional tradeoffs, not deck-building prohibitions. Co-op-only availability follows the <a href="https://slaythespire.wiki.gg/wiki/Category:Multiplayer-only_cards_(StS2)" target="_blank" rel="noopener noreferrer">multiplayer card list</a> for cards in this catalogue.</p>
+      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by combat power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible. Automatic matching uses the selected card versions. Upgrade calculations use the catalogue’s supplied upgraded text, costs, keyword changes, and validated numeric fields; unresolvable values are flagged. Anti-synergies are conditional tradeoffs, not deck-building prohibitions. Co-op-only availability follows the <a href="https://slaythespire.wiki.gg/wiki/Category:Multiplayer-only_cards_(StS2)" target="_blank" rel="noopener noreferrer">multiplayer card list</a> for cards in this catalogue.</p>
     </section>
 
     <section id="results" aria-live="polite">
@@ -350,7 +373,7 @@
     <br>Card data and artwork source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
 
-  <script src="synergy-engine.js?v=4"></script>
+  <script src="synergy-engine.js?v=5"></script>
   <script>
     (() => {
       "use strict";
@@ -391,28 +414,6 @@
           select.appendChild(option);
         });
       }
-      function upgradeSummary(card) {
-        const upgrade = card.upgrade;
-        if (!upgrade || typeof upgrade !== "object" || !Object.keys(upgrade).length) return "";
-        const parts = [];
-        for (const [key, value] of Object.entries(upgrade)) {
-          if (key === "description") {
-            parts.push(String(value));
-          } else if (key === "add_keywords" && Array.isArray(value)) {
-            parts.push("Adds keyword: " + value.join(", "));
-          } else if (key === "remove_keywords" && Array.isArray(value)) {
-            parts.push("Removes keyword: " + value.join(", "));
-          } else if (typeof value === "number") {
-            parts.push(titleCase(key) + ": " + (value > 0 ? "+" : "") + value);
-          } else if (Array.isArray(value)) {
-            parts.push(titleCase(key) + ": " + value.join(", "));
-          } else if (typeof value === "string") {
-            parts.push(titleCase(key) + ": " + value);
-          }
-        }
-        return parts.join("\n");
-      }
-
       const MECHANICS = [
   [
     "Sly",
@@ -761,6 +762,7 @@
 
       function descriptionText(text) {
         return String(text || "")
+          .replace(/[}]/g, "")
           .replace(/\b(\d+|X)\s*\[E\]/g, "$1 Energy")
           .replace(/\b(\d+|X)\s*\[S\]/g, "$1 Stars")
           .replace(/(?:\[E\])+/g, s => (s.length / 3) + " Energy")
@@ -773,7 +775,7 @@
         if (String(card.cost).toUpperCase() === "X" || card.cost === -1) explicit.add("x cost");
         if (card.type === "Status") explicit.add("status");
         if (card.type === "Curse") explicit.add("curse");
-        if (card.color === "token") explicit.add(String(card.name || "").toLowerCase());
+        if (card.color === "token") explicit.add(String(card.baseName || card.name || "").toLowerCase());
         const matched = MECHANIC_RULES.filter(rule => explicit.has(rule.name.toLowerCase()) || rule.matcher.test(text || ""));
         const unknown = keywords.filter(k => !MECHANIC_RULES.some(rule => rule.name.toLowerCase() === k.toLowerCase()));
         if (!matched.length && !unknown.length) return "";
@@ -796,10 +798,11 @@
         if(window.STS2SynergyEngine?.isTeamCard?.(card))meta.push("Co-op only");
         const badges = meta.map(item => '<span class="tag">' + safeText(item) + '</span>').join("") +
           keywords.map(item => '<span class="tag keyword">' + safeText(item) + '</span>').join("");
-        const upgrade = upgradeSummary(card);
-        const upgradeBlock = upgrade
-          ? '<div class="details"><h4>Upgrade information</h4><p>' + safeText(descriptionText(upgrade)) + '</p>' +
-            describeMechanics({...card, keywords: [], tags: [], star_cost: 0}, upgrade, card.upgrade?.add_keywords || []) + '</div>'
+        const up=window.STS2SynergyEngine?.upgradeCard(card);
+        const upgradeBlock = up
+          ? '<div class="details"><h4>'+safeText(up.name)+' · Upgraded version</h4>'+cardCosts(up)+
+            '<p class="desc">'+safeText(descriptionText(up.description)||"No additional effect text.")+'</p>'+
+            renderUpgradeNote(up)+describeMechanics(up,up.description)+'</div>'
           : '<div class="details"><p class="subtle">No upgrade details supplied in the source data.</p></div>';
         return '<details class="card" data-character="' + characterTheme(card) + '"><summary>' +
           cardArtwork(card, "card-art") + '<div class="card-body"><div class="card-top"><div><div class="card-character">' +
@@ -973,7 +976,7 @@
       const partyFocusWrap=document.getElementById("party-focus-wrap");
       const partyFocus=document.getElementById("party-focus");
       const partyStatus=document.getElementById("party-status");
-      let activeParty=null,baseIndex=null;
+      let activeParty=null,baseIndex=null,partyBaseIndex=null;
       const focusedSeat=()=>activeParty&&partyFocus.value!==""?Number(partyFocus.value):null;
       function partyLabel(seat){return "Player "+(seat+1)+" · "+characterName(activeParty[seat]);}
       function eligibleForParty(card,includeFocus=true){
@@ -1040,6 +1043,7 @@
           const card = state.cards.find(item => item.id === button.dataset.cardId);
           if (!card) return;
           synergyInput.value = cardLabel(card);
+          selectedVersion.value="base";
           renderSynergies();
           synergyInput.focus();
           document.getElementById("synergy-results").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1091,6 +1095,59 @@
       const autoDepth = document.getElementById("auto-depth");
       const autoKind = document.getElementById("auto-kind");
       const autoOrder = document.getElementById("auto-order");
+      const versionControls=document.getElementById("version-controls");
+      const selectedVersion=document.getElementById("selected-version");
+      const otherVersion=document.getElementById("other-version");
+      const versionContext=document.getElementById("version-context");
+      const versionDiff=document.getElementById("version-diff");
+      let versionGraphKey="",versionChanges=null;
+      const upgradedView=()=>selectedVersion.value==="upgraded"||otherVersion.value==="upgraded";
+      function costText(v){return v===-1||v==="X"?"X":v===null||v===undefined?"none":String(v);}
+      function renderUpgradeNote(card){
+        if(!card?.isUpgraded)return "";
+        const d=card.upgradeDetails,items=[];
+        for(const change of d.changes){
+          if(change.key==="add_keyword")items.push("Adds "+change.to);
+          else if(change.key==="remove_keyword")items.push("Removes "+change.from);
+          else if(change.key==="cost"||change.key==="star_cost")items.push((change.key==="cost"?"Energy":"Star")+" cost "+costText(change.from)+" → "+costText(change.to));
+          else if(typeof change.delta==="number")items.push(titleCase(change.key)+": "+(change.delta>0?"+":"")+change.delta);
+        }
+        return '<p class="version-note"><strong>Upgrade:</strong> '+safeText(items.join(" · ")||(d.descriptionChanged?"Effect text changes.":"Upgrade details supplied."))+'</p>'+
+          (d.unresolved.length?'<p class="version-warning">Some upgraded values could not be resolved: '+safeText(d.unresolved.map(titleCase).join(", "))+'. Check those quantities in-game; the listed delta is supplied by the source.</p>':"");
+      }
+      function prepareVersion(selected){
+        if(!partyBaseIndex||!window.STS2SynergyEngine)return selected;
+        const e=window.STS2SynergyEngine,has=e.hasUpgrade(selected);
+        versionControls.hidden=false;
+        selectedVersion.options[1].disabled=!has;
+        if(!has)selectedVersion.value="base";
+        const selectedUpgraded=selectedVersion.value==="upgraded",otherUpgraded=otherVersion.value==="upgraded";
+        const graphKey=(activeParty?.join("|")||"all")+";"+selectedUpgraded+";"+otherUpgraded+
+          (selectedUpgraded!==otherUpgraded?";"+selected.id:"");
+        if(graphKey!==versionGraphKey||!autoIndex){
+          autoIndex=selectedUpgraded||otherUpgraded?e.build(e.versionedCards(state.cards,{selectedId:selected.id,selectedUpgraded,otherUpgraded}),{party:activeParty}):partyBaseIndex;
+          autoSelection="";autoGroups=[];resetAutoLimits();versionGraphKey=graphKey;
+        }
+        versionContext.textContent=(has?"":"No upgraded version is supplied for this card. ")+
+          (selectedUpgraded?"Selected card is upgraded. ":"Selected card is base. ")+
+          (otherUpgraded?"Other cards use their upgraded versions where supplied; cards without upgrade data remain base.":"Other cards use their base versions.")+
+          " A + marks an upgraded card in results. Created tokens still follow the creating card’s text.";
+        return autoIndex.cardById.get(selected.id)||selected;
+      }
+      function renderVersionChanges(selected){
+        versionChanges=null;versionDiff.hidden=true;versionDiff.innerHTML="";
+        if(!upgradedView()||!partyBaseIndex||!autoIndex)return;
+        const e=window.STS2SynergyEngine,d=e.compareVersions(partyBaseIndex,autoIndex,selected.id,focusedSeat());
+        versionChanges={added:new Set(d.added.map(e.interactionKey)),addedConflicts:new Set(d.addedConflicts.map(e.conflictKey))};
+        const linkLine=l=>safeText(l.from.name+" → "+l.to.name+" · "+eventName(l.event)+" · "+ownershipText(l));
+        const conflictLine=c=>safeText(c.from.name+" ⊣ "+c.to.name+" · "+c.category+" · "+ownershipText(c));
+        const section=(title,rows,fn)=>rows.length?'<details><summary>'+safeText(title)+' ('+rows.length+')</summary><ul>'+rows.map(r=>'<li>'+fn(r)+'</li>').join("")+'</ul></details>':"";
+        versionDiff.hidden=false;
+        versionDiff.innerHTML='<h4>Changes from all-base cards</h4><p>'+d.added.length+' new event link'+(d.added.length===1?'':'s')+' · '+d.removed.length+' removed · '+d.addedConflicts.length+' new conflict'+(d.addedConflicts.length===1?'':'s')+' · '+d.removedConflicts.length+' removed</p>'+
+          '<p>Compares two-card event links and conflicts for this selected card, party and owner, before the other result filters. Numeric improvements to the same event are shown in the card text, not counted as new links.</p>'+
+          section("New synergy event links",d.added,linkLine)+section("Links no longer present in this version",d.removed,linkLine)+section("New potential conflicts",d.addedConflicts,conflictLine)+section("Conflicts no longer present in this version",d.removedConflicts,conflictLine);
+      }
+
       function resetAutoLimits() {
         Object.assign(autoLimits,{standout:AUTO_PAGE,situational:AUTO_PAGE,specific:AUTO_PAGE,conditional:AUTO_PAGE,general:6,groups:6,conflicts:6});
       }
@@ -1100,7 +1157,7 @@
           (link.team && link.mode==="same"?" · co-op required":"");
       }
       function exploreButton(card,label,seat=null) {
-        return '<button type="button" class="auto-card-link" data-explore="'+safeText(card.id)+'"'+(seat===null||seat===undefined?'':' data-party-player="'+seat+'"')+'>'+safeText(label||card.name)+'</button>';
+        return '<button type="button" class="auto-card-link" data-explore="'+safeText(card.id)+'" data-card-version="'+(card.isUpgraded?"upgraded":"base")+'"'+(seat===null||seat===undefined?'':' data-party-player="'+seat+'"')+'>'+safeText(label||card.name)+'</button>';
       }
       function autoCardMini(card, selectedId,seat=null) {
         return '<div class="auto-mini" data-character="'+characterTheme(card)+'">'+cardArtwork(card)+
@@ -1132,11 +1189,12 @@
           '<div class="auto-meta"><span class="tag keyword">'+safeText(eventName(link.event))+'</span><span class="tag">'+safeText(ownershipText(link))+'</span>'+
           '<span class="tag '+(pair.tier==="standout"?'auto-priority':'')+'">'+safeText(qualityLabel(pair.tier))+'</span>'+
           '<span class="tag">'+safeText(evidenceText(link.level))+'</span>'+
-          (pair.links.length>1?'<span class="tag">'+pair.links.length+' event links</span>':'')+'</div>'+
-          assignmentLine([pair.from,pair.to],link.assignments)+'<p class="auto-reason">'+safeText(link.n.reason)+'</p><p class="auto-rank-note">'+safeText(link.rankReason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
+          (pair.links.length>1?'<span class="tag">'+pair.links.length+' event links</span>':'')+
+          (versionChanges&&pair.links.some(l=>versionChanges.added.has(window.STS2SynergyEngine.interactionKey(l)))?'<span class="tag version-added">New with current upgrade settings</span>':'')+'</div>'+
+          assignmentLine([pair.from,pair.to],link.assignments)+'<p class="auto-reason">'+safeText(link.event==="playSoul"?"The owner of "+pair.to.name+" must actually play the Soul; another player's Soul play does not trigger it.":link.n.reason)+'</p><p class="auto-rank-note">'+safeText(link.rankReason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
           '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
           '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+
-          describeMechanics(other,other.description)+pair.links.map(l=>explainLink(l)).join("")+'</details></article>';
+          renderUpgradeNote(other)+describeMechanics(other,other.description)+pair.links.map(l=>explainLink(l)).join("")+'</details></article>';
       }
       function renderAutoGroup(group,selectedId) {
         const kind=group.kind==="shared"?"Shared event":"Three-card chain";
@@ -1144,7 +1202,7 @@
         const sentence=group.kind==="shared"?
           group.cards[0].name+" can supply the same type of event to "+group.cards[1].name+" and "+group.cards[2].name+".":
           group.cards[0].name+" supplies "+eventName(group.links[0].event).toLowerCase()+"; "+group.cards[1].name+
-          " can respond with "+eventName(group.links[1].event).toLowerCase()+", which "+group.cards[2].name+" uses.";
+          " can enable "+eventName(group.links[1].event).toLowerCase()+", which "+group.cards[2].name+" uses if its ownership and timing requirements are met.";
         return '<article class="auto-group"><div class="auto-group-top"><span class="tag keyword">'+safeText(kind)+'</span><span class="tag">'+
           (group.team?'Co-op required':'Same owner')+'</span><span class="tag '+(group.tier==="standout"?'auto-priority':'')+'">'+safeText(qualityLabel(group.tier))+'</span></div><div class="auto-group-cards">'+
           group.cards.map((c,i)=> (i>0?'<span class="auto-group-arrow" aria-hidden="true">'+(group.kind==="shared"&&i===2?'+':'→')+'</span>':'')+autoCardMini(c,selectedId,chosen?.[i])).join("")+
@@ -1159,10 +1217,11 @@
           cardArtwork(other,"auto-thumb")+'<div class="auto-pair-copy"><div class="auto-card-title"><div><div class="auto-char">'+
           safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other,null,conflict.assignments?.[0]?.[conflict.from.id===selectedId?1:0])+'</div>'+cardCosts(other)+'</div>'+
           '<div class="auto-arrow">'+safeText(conflict.from.name)+' <span aria-hidden="true">⊣</span><span class="sr-only"> interferes with </span> '+safeText(conflict.to.name)+'</div>'+
-          '<div class="auto-meta"><span class="tag auto-warning">'+safeText(conflict.category)+'</span><span class="tag">'+safeText(ownershipText(conflict))+'</span><span class="tag">'+(conflict.severity==="restriction"?"Restriction":"Tradeoff")+'</span></div>'+
+          '<div class="auto-meta"><span class="tag auto-warning">'+safeText(conflict.category)+'</span><span class="tag">'+safeText(ownershipText(conflict))+'</span><span class="tag">'+(conflict.severity==="restriction"?"Restriction":"Tradeoff")+'</span>'+
+          (versionChanges?.addedConflicts.has(window.STS2SynergyEngine.conflictKey(conflict))?'<span class="tag version-added">New with current upgrade settings</span>':'')+'</div>'+
           assignmentLine([conflict.from,conflict.to],conflict.assignments)+'<p class="auto-reason">'+safeText(conflict.reason)+'</p><p class="auto-advice"><strong>How to avoid it:</strong> '+safeText(conflict.advice)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
           '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
-          '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+describeMechanics(other,other.description)+
+          '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+renderUpgradeNote(other)+describeMechanics(other,other.description)+
           '<div class="auto-evidence"><p><strong>Restricting text:</strong> '+safeText(descriptionText(conflict.blocking))+'</p><p><strong>Affected text:</strong> '+safeText(descriptionText(conflict.affected))+'</p>'+
           '<p><strong>Who:</strong> '+safeText(conflict.actor)+'</p><ul class="auto-conditions">'+requirements+'</ul></div></details></article>';
       }
@@ -1258,13 +1317,14 @@
       function renderSelectedCard(card) {
         selectedInfo.innerHTML='<div class="auto-selected" data-character="'+characterTheme(card)+'">'+cardArtwork(card,"auto-selected-art")+
            '<div><div class="auto-card-title"><div><div class="auto-char">'+safeText(characterName(card.color))+' · '+safeText(card.type)+(window.STS2SynergyEngine?.isTeamCard?.(card)?' · Co-op only':'')+'</div><h3>'+safeText(card.name)+'</h3></div>'+cardCosts(card)+'</div>'+
-          '<p class="desc">'+safeText(descriptionText(card.description)||"No additional effect text.")+'</p>'+describeMechanics(card,card.description)+'</div></div>';
+          '<p class="desc">'+safeText(descriptionText(card.description)||"No additional effect text.")+'</p>'+renderUpgradeNote(card)+describeMechanics(card,card.description)+'</div></div>';
       }
       function clearAuto() {
         autoControls.hidden=true;autoOutput.innerHTML="";autoStatus.textContent="";selectedInfo.innerHTML="";
-        autoSelection="";autoGroups=[];
+        autoSelection="";autoGroups=[];versionControls.hidden=true;versionDiff.hidden=true;versionChanges=null;
       }
       function bindAutomaticControls() {
+        [selectedVersion,otherVersion].forEach(control=>control.addEventListener("change",()=>{renderSynergies();}));
         [autoDirection,autoScope,autoCharacter,autoDepth,autoKind,autoOrder].forEach(control=>control.addEventListener("change",()=>{
           resetAutoLimits();const selected=findSelectedCard();if(selected)renderAutomatic(selected);
         }));
@@ -1286,6 +1346,7 @@
             partyFocus.value=button.dataset.partyPlayer;autoSelection="";autoGroups=[];
             buildSynergyOptions();buildPathwayDirectory();saveParty();
           }
+          selectedVersion.value=button.dataset.cardVersion==="upgraded"?"upgraded":"base";
           synergyInput.value=cardLabel(card);renderSynergies();synergyInput.focus();
           selectedInfo.scrollIntoView({behavior:"smooth",block:"nearest"});
         });
@@ -1306,13 +1367,16 @@
           synergyResults.innerHTML='<div class="empty">This card is not available to the current '+(focusedSeat()===null?'party':'selected player')+'. Choose a different card, owner, or party composition. The full catalogue is still available below.</div>';
           return;
         }
-        renderSelectedCard(selected);
+        const active=prepareVersion(selected);
+        renderSelectedCard(active);
+        renderVersionChanges(active);
         const matches = PATHWAYS.filter(pathway => pathwayMatches(pathway, selected));
-        synergyResults.innerHTML = '<h3 class="auto-section-title">Researched pathways</h3>'+
+        synergyResults.innerHTML = '<h3 class="auto-section-title">'+(upgradedView()?"Researched pathways · base-card reference":"Researched pathways")+'</h3>'+
+          (upgradedView()?'<p class="auto-section-desc">The manually researched pathways below describe base cards. For the current upgraded versions, use the automatic candidates and their evidence.</p>':"")+
           (matches.length?'<p class="count">'+matches.length+' researched pathway'+(matches.length===1?'':'s')+
           '. Open “Requirements and what to verify” to see the conditions.</p>'+matches.map(pathway=>renderPathway(pathway,selected)).join(""):
           '<p class="auto-section-desc">'+(activeParty?'No researched pathway matches this card and party.':'No manually researched pathway yet.')+' Check the automatic candidates below.</p>');
-        renderAutomatic(selected);
+        renderAutomatic(active);
       }
 
       // Only character-slot preferences are stored locally in this visitor's browser.
@@ -1337,8 +1401,9 @@
         partyFocus.innerHTML='<option value="">Any eligible party member</option>'+
           (complete?chosen.map((_,i)=>'<option value="'+i+'">'+safeText(partyLabel(i))+'</option>').join(""):"");
         if(complete&&oldFocus!==""&&Number(oldFocus)<size)partyFocus.value=oldFocus;
-        if(oldKey!==newKey||!autoIndex){
-          autoIndex=complete?window.STS2SynergyEngine.build(state.cards,{party:activeParty}):baseIndex;
+        if(oldKey!==newKey||!partyBaseIndex){
+          partyBaseIndex=complete?window.STS2SynergyEngine.build(state.cards,{party:activeParty}):baseIndex;
+          autoIndex=partyBaseIndex;versionGraphKey="";
         }
         const previousOther=autoCharacter.value;
         const relatedColors=[...new Set(state.cards.filter(c=>!complete||window.STS2SynergyEngine.eligibleOwners(c,activeParty).length).map(c=>c.color).filter(Boolean))].sort();
@@ -1391,7 +1456,7 @@
           buildPathwayDirectory();
           try {
             if(window.STS2SynergyEngine){
-              baseIndex=autoIndex=window.STS2SynergyEngine.build(cards);
+              baseIndex=partyBaseIndex=autoIndex=window.STS2SynergyEngine.build(cards);
               addOptions(autoCharacter,[...new Set(cards.map(c=>c.color).filter(Boolean))].sort(),characterName);
             }
           } catch (engineError) { console.error("Automatic matcher:",engineError); }
