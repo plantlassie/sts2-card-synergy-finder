@@ -366,3 +366,132 @@ test("actual catalogue wording retains exact timing and negative exclusions",()=
   assert(actual.find("CORRUPTION").find(p=>p.to.id==="DRUM_OF_BATTLE").tier==="standout");
   assert(actual.find("PANIC_BUTTON").find(p=>p.to.id==="DARK_EMBRACE").tier==="situational");
 });
+
+// Party-specific tests: seats are independent owners, even if their character matches.
+const rosterCards=[...new Map([...conflictFixtures,...catalogue].map(c=>[c.id,c])).values()];
+const partyCard=id=>rosterCards.find(c=>c.id===id);
+const partyGraph=party=>engine.build(rosterCards,{party});
+const partyPairs=(graph,from,to,event,mode)=>graph.find(from).filter(p=>p.from.id===from&&p.to.id===to&&(!mode||p.mode===mode)).flatMap(p=>p.links.filter(l=>!event||l.event===event));
+test("solo mode excludes multiplayer cards, absent pools, and teammate links",()=>{
+  const solo=partyGraph(["necrobinder"]);
+  assert(solo.profiles.every(p=>!engine.isTeamCard(p.card)));
+  assert(solo.pairs.every(p=>p.mode==="same"&&!p.team));
+  assert(solo.conflicts.every(c=>c.mode==="same"&&!c.team));
+  assert(solo.find("HAUNT").length);
+  assert(solo.find("HAUNT").every(p=>p.from.id!=="GLIMPSE_BEYOND"&&p.from.id!=="SOULBOUND"));
+  assert(!solo.find("ZAP").length);
+  assert.deepEqual(engine.eligibleOwners(partyCard("SOUL"),["necrobinder"]),[0]);
+  assert.deepEqual(engine.eligibleOwners(partyCard("SOUL"),["ironclad","silent"]),[]);
+});
+test("mixed parties allow only their card pools and actual Colorless owners",()=>{
+  const roster=["ironclad","defect"],g=partyGraph(roster);
+  assert(!g.find("HAUNT").length);
+  assert.deepEqual(engine.eligibleOwners(partyCard("BASH"),roster),[0]);
+  assert.deepEqual(engine.eligibleOwners(partyCard("GLACIER"),roster),[1]);
+  assert.deepEqual(engine.eligibleOwners(partyCard("MIMIC"),roster),[0,1]);
+  const link=partyPairs(g,"BASH","REND","debuffed","cross")[0];
+  assert.deepEqual(link.assignments,[[0,1]]);
+  assert.deepEqual(partyPairs(g,"BASH","REND","debuffed","same")[0].assignments,[[0,0]]);
+  if(partyCard("DISMANTLE").color==="ironclad"){
+    assert(!partyPairs(g,"BASH","DISMANTLE","vulnerable","cross").length);
+    assert.deepEqual(partyPairs(g,"BASH","DISMANTLE","vulnerable","same")[0].assignments,[[0,0]]);
+  }
+  const shared=partyPairs(g,"GLACIER","MIMIC","blockState","cross")[0];
+  assert.deepEqual(shared.assignments,[[1,0]]);
+  assert(!partyPairs(g,"GLACIER","MIMIC","blockState","same").length);
+});
+test("duplicate characters do not turn owner-only Soul plays into cross-player triggers",()=>{
+  const double=partyGraph(["necrobinder","necrobinder"]);
+  const own=partyPairs(double,"GRAVE_WARDEN","HAUNT","playSoul","same")[0];
+  assert.deepEqual(own.assignments,[[0,0],[1,1]]);
+  assert(!partyPairs(double,"GRAVE_WARDEN","HAUNT","playSoul","cross").length);
+  const share=partyPairs(double,"SOULBOUND","HAUNT","playSoul","cross")[0];
+  assert(share&&share.p.scope==="ally");
+  assert.deepEqual(share.assignments,[[0,1],[1,0]]);
+  assert(share.conditions.some(s=>/actually play the Soul/i.test(s)));
+  assert(!partyPairs(double,"SOULBOUND","HAUNT","playSoul","same").length);
+  const normal=partyGraph(["ironclad","necrobinder"]);
+  assert(!partyPairs(normal,"SOULBOUND","HAUNT","playSoul","cross").length);
+  assert(!partyPairs(normal,"GLIMPSE_BEYOND","HAUNT","playSoul","cross").length);
+  assert.deepEqual(partyPairs(normal,"GLIMPSE_BEYOND","HAUNT","playSoul","same")[0].assignments,[[1,1]]);
+});
+test("a duplicate-character teammate can satisfy a genuinely other-player trigger",()=>{
+  const two=partyGraph(["silent","silent"]);
+  const hit=partyPairs(two,"POISONED_STAB","SNEAKY","attackHit","cross")[0];
+  assert(hit&&hit.n.scope==="other");
+  assert.deepEqual(hit.assignments,[[0,1],[1,0]]);
+  assert(!partyPairs(two,"POISONED_STAB","SNEAKY","attackHit","same").length);
+});
+test("ally-recipient other-player effects need a third slot when their card owners differ",()=>{
+  const src=partyCard("DEMONIC_SHIELD"),payoff=partyCard("MIMIC");
+  const out={scope:"ally"},respond={scope:"other"};
+  const two=engine.ownerModes(src,payoff,out,respond,["ironclad","silent"]);
+  assert(two.some(m=>m.mode==="same"&&m.assignments[0][0]===0));
+  assert(!two.some(m=>m.mode==="cross"));
+  const three=engine.ownerModes(src,payoff,out,respond,["ironclad","silent","defect"]);
+  assert.deepEqual(three.find(m=>m.mode==="cross").assignments,[[0,1],[0,2]]);
+  assert(three.find(m=>m.mode==="cross").actor.includes("third player"));
+});
+test("three-card combinations require a consistent assignment across all links and selected card owner",()=>{
+  const a=partyCard("BASH"),b=partyCard("MIMIC"),c=partyCard("GLACIER");
+  assert(!engine.feasibleChain([a,b,c],["cross","cross"],["ironclad","defect"]));
+  assert(engine.feasibleChain([a,b,c],["cross","cross"],["ironclad","defect","silent"]));
+  const roster=["necrobinder","necrobinder","ironclad"],g=partyGraph(roster);
+  const results=g.chains("HAUNT",1);
+  assert(results.length);
+  for(const group of results)for(const assignment of group.assignments){
+    const pos=group.cards.findIndex(c=>c.id==="HAUNT");
+    assert.equal(assignment[pos],1);
+    for(const [i,c] of group.cards.entries())assert(engine.eligibleOwners(c,roster).includes(assignment[i]));
+    assert(group.links[0].assignments.some(([x,y])=>x===assignment[0]&&y===assignment[1]));
+    const secondSource=group.kind==="shared"?assignment[0]:assignment[1];
+    assert(group.links[1].assignments.some(([x,y])=>x===secondSource&&y===assignment[2]));
+  }
+});
+test("conflicts use the restricting and affected seats in display order, including duplicate classes",()=>{
+  const two=partyGraph(["silent","silent"]);
+  const c=two.findConflicts("BULLET_TIME").find(x=>x.from.id==="BULLET_TIME"&&x.to.id==="ACROBATICS");
+  assert(c&&c.mode==="same");
+  assert.deepEqual(c.assignments,[[0,0],[1,1]]);
+  assert(!two.findConflicts("BULLET_TIME").some(x=>x.to.id==="ACROBATICS"&&x.mode==="cross"));
+  const mixed=partyGraph(["regent","silent"]);
+  const ally=mixed.findConflicts("BULLET_TIME").find(x=>x.from.id==="BULLET_TIME"&&x.to.id==="CONSTELLATION");
+  assert(ally&&ally.mode==="cross");
+  assert.deepEqual(ally.assignments,[[1,0]]);
+});
+test("researched pathways can require a distinct third actor, same owner or co-op teammate",()=>{
+  const cards=[partyCard("CONCOCT"),partyCard("UNDERWORLD")];
+  const rules={minPlayers:3,spareActor:true};
+  assert.deepEqual(engine.partyAssignments(cards,["silent","necrobinder"],rules),[]);
+  assert.deepEqual(engine.partyAssignments(cards,["silent","necrobinder","ironclad"],rules),[[0,1]]);
+  assert.deepEqual(engine.partyAssignments([partyCard("FURNACE"),partyCard("HAMMER_TIME")],["regent"],{minPlayers:2,same:[[0,1]]}),[]);
+  assert.deepEqual(engine.partyAssignments([partyCard("FURNACE"),partyCard("HAMMER_TIME")],["regent","regent"],{minPlayers:2,same:[[0,1]]}),[[0,0],[1,1]]);
+  assert.deepEqual(engine.partyAssignments([partyCard("HELLRAISER"),partyCard("SOULBOUND"),partyCard("SOUL")],["ironclad","necrobinder"],{minPlayers:2,same:[[0,2]],distinct:[[0,1]]}),[[0,1,0]]);
+  assert.throws(()=>engine.build(rosterCards,{party:["mystery"]}),/valid character slots/);
+  assert.throws(()=>engine.build(rosterCards,{party:["ironclad","silent","defect","regent","necrobinder"]}),/valid character slots/);
+});
+
+test("every roster-filtered link and conflict has a legal seat assignment",()=>{
+  for(const roster of [["ironclad"],["silent","necrobinder"],["necrobinder","necrobinder","ironclad"],["ironclad","silent","defect","regent"]]){
+    const graph=partyGraph(roster);
+    for(const pair of graph.pairs){
+      assert(pair.links.length);
+      for(const link of pair.links){
+        assert(link.assignments.length);
+        for(const [a,b] of link.assignments){
+          assert(engine.eligibleOwners(pair.from,roster).includes(a),pair.from.id);
+          assert(engine.eligibleOwners(pair.to,roster).includes(b),pair.to.id);
+          assert.equal(a===b,pair.mode==="same");
+        }
+      }
+    }
+    for(const conflict of graph.conflicts){
+      assert(conflict.assignments.length);
+      for(const [a,b] of conflict.assignments){
+        assert(engine.eligibleOwners(conflict.from,roster).includes(a),conflict.from.id);
+        assert(engine.eligibleOwners(conflict.to,roster).includes(b),conflict.to.id);
+        assert.equal(a===b,conflict.mode==="same");
+      }
+    }
+  }
+});
