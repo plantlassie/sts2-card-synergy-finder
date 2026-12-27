@@ -495,3 +495,101 @@ test("every roster-filtered link and conflict has a legal seat assignment",()=>{
     }
   }
 });
+
+
+// Upgrade views preserve base identity and use the archive's explicit text,
+// absolute costs/keyword edits, and numeric deltas instead of guessing.
+const uv=(id,color,type,description,upgrade,rest={})=>card(id,color,type,description,{upgrade,...rest});
+const body=uv("BODY_SLAM","ironclad","Attack","Deal damage equal to your Block.",{cost:0});
+const one=uv("ONE_FOR_ALL","defect","Power","EVERYONE'S 0 [E] Attacks deal 3 additional damage.",{one_for_all:1},{vars:{power_one_for_all:3},description_template:"EVERYONE'S 0 {energyPrefix:energyIcons(1)} Attacks deal {power_one_for_all} additional damage."});
+const eth=uv("APPARITION","event","Skill","Gain 1 Intangible.",{remove_keywords:["Ethereal"]},{keywords:["Ethereal","Exhaust"]});
+const spirit=uv("SPIRIT_OF_ASH","necrobinder","Power","Whenever you play an Ethereal card, gain 4 Block.",{block_on_exhaust:1},{vars:{block_on_exhaust:4},description_template:"Whenever you play an Ethereal card, gain {block_on_exhaust} Block."});
+test("upgrade conversion replaces costs and keyword sets without altering originals",()=>{
+  const up=engine.upgradeCard(body);
+  assert.equal(up.id,body.id);assert.equal(up.name,"BODY_SLAM+");assert.equal(up.cost,0);assert.equal(body.cost,1);
+  assert.equal(up.description,body.description);assert.equal(up.isUpgraded,true);
+  const e=engine.upgradeCard(eth);assert.deepEqual(e.keywords,["Exhaust"]);assert.deepEqual(eth.keywords,["Ethereal","Exhaust"]);
+  const added=engine.upgradeCard(uv("TEST","silent","Skill","Draw 1 card.",{add_keywords:["Sly"]},{keywords:["Retain"]}));
+  assert(added.keywords.includes("Sly"));assert(engine.compile(added).needs.some(n=>n.evidence==="Sly keyword"));
+  assert.equal(engine.upgradeCard(card("UNKNOWN","colorless","Skill","Draw 1 card.")),null);
+});
+test("explicit upgraded descriptions override deltas while validated templates retain unaffected fields",()=>{
+  const ha=uv("HAUNT","necrobinder","Power","Whenever you play a Soul, a random enemy loses 7 HP.",{hp_loss:2},{vars:{hp_loss:7},description_template:"Whenever you play a Soul, a random enemy loses {hp_loss} HP."});
+  assert.equal(engine.upgradeCard(ha).description,"Whenever you play a Soul, a random enemy loses 9 HP.");
+  assert.equal(engine.upgradeCard(one).description,"EVERYONE'S 0 [E] Attacks deal 4 additional damage.");
+  const explicit=uv("TRUE_GRIT","ironclad","Skill","Gain 7 Block.\nExhaust 1 card at random.",{block:2,description:"Gain 9 Block.\nExhaust 1 card."},{vars:{block:7}});
+  assert.equal(engine.upgradeCard(explicit).description,explicit.upgrade.description);
+  const uncertain=uv("UNCERTAIN","ironclad","Skill","Draw 2 cards. Lose 2 HP.",{new_unknown_field:2},{vars:{new_unknown_field:2}});
+  const up=engine.upgradeCard(uncertain);
+  assert.equal(up.description,uncertain.description);assert.deepEqual(up.upgradeDetails.unresolved,["new_unknown_field"]);
+  assert.equal(engine.upgradeCard(uv("RES","regent","Skill","Gain [E][E].\nCards cost an additional [E].",{energy:1},{vars:{energy:2}})).description,"Gain [E][E][E].\nCards cost an additional [E].");
+});
+test("a zero-cost Attack acquires a new co-op modifier link only in its upgraded version",()=>{
+  const cards=[body,one],party=["ironclad","defect"];
+  const base=engine.build(cards,{party}),up=engine.build(engine.versionedCards(cards,{selectedId:body.id,selectedUpgraded:true}),{party});
+  assert(!partyPairs(base,body.id,one.id,"zeroAttack","cross").length);
+  const link=partyPairs(up,body.id,one.id,"zeroAttack","cross")[0];
+  assert(link);assert.deepEqual(link.assignments,[[0,1]]);assert.equal(link.from.cost,0);assert(!link.to.isUpgraded);
+  const d=engine.compareVersions(base,up,body.id,0);
+  assert(d.added.some(l=>l.event==="zeroAttack"&&l.to.id===one.id));
+  assert.equal(engine.compareVersions(base,up,body.id,1).added.length,0);
+  assert(!engine.build(engine.versionedCards(cards,{selectedId:body.id,selectedUpgraded:true}),{party:["ironclad"]}).find(body.id).some(p=>p.to.id===one.id));
+});
+test("removing Ethereal removes the play-Ethereal interaction, but not a retained Exhaust keyword",()=>{
+  const cards=[eth,spirit],party=["necrobinder"];
+  const base=engine.build(cards,{party}),up=engine.build(engine.versionedCards(cards,{selectedId:eth.id,selectedUpgraded:true}),{party});
+  assert(partyPairs(base,eth.id,spirit.id,"playEthereal","same").length);
+  assert(!partyPairs(up,eth.id,spirit.id,"playEthereal","same").length);
+  assert(engine.compile(up.cardById.get(eth.id)).provides.some(p=>p.event==="exhaust"&&p.evidence==="Exhaust keyword"));
+  assert(engine.compareVersions(base,up,eth.id,0).removed.some(l=>l.event==="playEthereal"));
+});
+test("upgraded text preserves stronger repeated attacks/skills, damage multipliers, and X+1 Orb effects",()=>{
+  const cards=[
+    uv("ONE_TWO_PUNCH","ironclad","Skill","This turn, your next Attack is played an extra time.",{description:"This turn, your next 2 Attacks are played an extra time."}),
+    uv("BURST","silent","Skill","This turn, your next Skill is played an extra time.",{description:"This turn, your next 2 Skills are played an extra time."}),
+    uv("KNOCKDOWN","colorless","Attack","Deal 10 damage. The enemy takes double damage from other players this turn.",{description:"Deal 14 damage. The enemy takes triple damage from other players this turn."}),
+    uv("TEMPEST","defect","Skill","Channel X Lightning.",{description:"Channel X+1 Lightning."},{cost:-1})
+  ];
+  const compiled=cards.map(c=>engine.compile(engine.upgradeCard(c)));
+  assert(compiled[0].needs.some(n=>n.event==="playAttack"&&n.scope==="self"));
+  assert(compiled[1].needs.some(n=>n.event==="playSkill"&&n.scope==="self"));
+  assert(compiled[2].needs.some(n=>n.event==="attackDamage"&&n.scope==="other"));
+  assert(compiled[3].provides.some(p=>p.event==="lightning"));
+});
+test("upgraded party graph keeps separate owners and recomputes both synergies and conflicts",()=>{
+  const h=uv("HAUNT","necrobinder","Power","Whenever you play a Soul, a random enemy loses 7 HP.",{hp_loss:2},{vars:{hp_loss:7},description_template:"Whenever you play a Soul, a random enemy loses {hp_loss} HP."});
+  const w=uv("GRAVE_WARDEN","necrobinder","Skill","Gain 8 Block. Add a Soul into your Draw Pile.",{description:"Gain 11 Block. Add a Soul+ into your Draw Pile."});
+  const s=uv("SOULBOUND","necrobinder","Power","Choose an ally. Whenever you create a Soul, add a Soul to their Draw Pile.",{add_keywords:["Innate"]});
+  const party=["necrobinder","necrobinder"],cards=[h,w,s];
+  const a=engine.build(cards,{party}),b=engine.build(engine.versionedCards(cards,{selectedId:h.id,selectedUpgraded:true,otherUpgraded:true}),{party});
+  assert(!partyPairs(b,w.id,h.id,"playSoul","cross").length);
+  assert.deepEqual(partyPairs(b,w.id,h.id,"playSoul","same")[0].assignments,[[0,0],[1,1]]);
+  assert.deepEqual(partyPairs(b,s.id,h.id,"playSoul","cross")[0].assignments,[[0,1],[1,0]]);
+  assert.equal(engine.compareVersions(a,b,h.id,1).added.length,0);
+  const lock=uv("TEST_LOCK","silent","Skill","You cannot draw additional cards this turn.",{description:"Gain 5 Block."});
+  const draw=card("TEST_DRAW","silent","Skill","Draw 2 cards.");
+  const base=engine.build([lock,draw]),up=engine.build(engine.versionedCards([lock,draw],{selectedId:lock.id,selectedUpgraded:true}));
+  assert(base.findConflicts(lock.id).length);assert.equal(up.findConflicts(lock.id).length,0);
+  assert(engine.compareVersions(base,up,lock.id).removedConflicts.length);
+});
+test("all available catalogue upgrades keep their ids, class, co-op metadata, and resolve without mutation",()=>{
+  const cards=engine.versionedCards(catalogue,{otherUpgraded:true});
+  for(let i=0;i<catalogue.length;i++){
+    const c=catalogue[i],u=cards[i];
+    assert.equal(c.id,u.id);assert.equal(c.color,u.color);assert.equal(c.type,u.type);assert.equal(engine.isTeamCard(c),engine.isTeamCard(u));
+    if(engine.hasUpgrade(c)){
+      assert(u.isUpgraded);assert(u.name.endsWith("+"));assert.equal(c.isUpgraded,undefined);
+      if(typeof c.upgrade.cost==="number")assert.equal(u.cost,c.upgrade.cost,c.id);
+      if(c.upgrade.description)assert.equal(u.description,c.upgrade.description,c.id);
+      for(const kw of c.upgrade.add_keywords||[])assert(u.keywords.includes(kw),c.id);
+      for(const kw of c.upgrade.remove_keywords||[])assert(!u.keywords.includes(kw),c.id);
+      assert(!/\{\w+\}/.test(u.description),c.id);
+    }else assert.equal(c,u);
+  }
+  const graph=engine.build(cards,{party:["ironclad","defect","necrobinder","necrobinder"]});
+  for(const pair of graph.pairs)for(const l of pair.links)for(const [a,b] of l.assignments){
+    assert(engine.eligibleOwners(l.from,graph.party).includes(a));
+    assert(engine.eligibleOwners(l.to,graph.party).includes(b));
+    assert.equal(a===b,l.mode==="same");
+  }
+});
