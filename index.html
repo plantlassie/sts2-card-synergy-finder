@@ -183,6 +183,60 @@
     @media (max-width: 520px) { header { padding: 23px 18px; } main { padding: 0 13px; margin-top: 20px; } .panel { padding: 14px; } .cards { grid-template-columns: 1fr; } .card-art { height: 140px; } .pathway { padding: 12px; } .path-step { grid-template-columns: 65px minmax(0,1fr); gap: 9px; padding: 9px; } .path-step .art { height: 76px; } .pathway-card-grid { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
+  
+    /* Automatic discovery */
+    [hidden] { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .auto-selected { display: grid; grid-template-columns: 135px minmax(0,1fr); gap: 17px; padding: 14px; margin: 13px 0 20px; background: #131e2b; border: 1px solid var(--border); border-left: 3px solid var(--card-accent,#d5cdc0); border-radius: 11px; }
+    .auto-selected-art { height: 130px; border-radius: 7px; }
+    .auto-selected h3 { margin: 4px 0 6px; font-size: 21px; }
+    .auto-selected .desc { margin: 6px 0 0; }
+    .auto-section-title { font-size: 18px; margin: 23px 0 8px; color: #f5e9d4; }
+    .auto-filter-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 13px 0; align-items: end; }
+    .auto-filter-grid select { font-size: 12px; }
+    .auto-status { margin: 11px 0 15px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .auto-category { margin: 20px 0; }
+    .auto-category h4, .auto-collapsible > summary { color: #f4e0bc; font-weight: 700; font-size: 15px; margin: 0 0 7px; }
+    .auto-category h4 span, .auto-collapsible > summary span { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+    .auto-collapsible { border: 1px solid var(--border); border-radius: 10px; background: #131d29; padding: 12px; }
+    .auto-collapsible > summary { cursor: pointer; margin: 0; }
+    .auto-collapsible[open] > summary { margin-bottom: 9px; }
+    .auto-section-desc { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 0 11px; }
+    .auto-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start; }
+    .auto-pair,.auto-group { background: #13202e; border: 1px solid var(--border); border-radius: 9px; padding: 13px; min-width: 0; }
+    .auto-pair { border-left: 3px solid var(--card-accent,#d5cdc0); }
+    .auto-pair-main { display: grid; grid-template-columns: 65px minmax(0,1fr); gap: 11px; }
+    .auto-thumb { width: 65px; height: 68px; border-radius: 6px; border: 1px solid var(--border); }
+    .auto-card-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .auto-card-title .costs { max-width: 100px; }
+    .auto-char { display: block; color: var(--card-accent,#c2b6a6); font-size: 10px; font-weight: 700; margin-bottom: 3px; }
+    .auto-card-link { display: inline; background: none; border: 0; padding: 0; color: #f4f1e8; text-align: left; font-size: 15px; font-weight: 750; cursor: pointer; overflow-wrap: anywhere; }
+    .auto-card-link:hover { color: var(--accent); text-decoration: underline; }
+    .auto-arrow { font-size: 12px; color: #e6d2a8; line-height: 1.4; margin: 7px 0; font-weight: 600; }
+    .auto-arrow span { color: var(--accent); padding: 0 3px; }
+    .auto-meta { display: flex; flex-wrap: wrap; gap: 5px; }
+    .auto-meta .tag { font-size: 10px; line-height: 1.1; }
+    .auto-reason { color: #d7e0ec; font-size: 13px; line-height: 1.5; margin: 9px 0 3px; }
+    .auto-direction { color: var(--muted); font-size: 11px; margin: 5px 0 0; }
+    .auto-details { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 9px; font-size: 12px; }
+    .auto-details > summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+    .auto-evidence { margin-top: 10px; padding: 10px; background: #101925; border: 1px solid #2b3b50; border-radius: 7px; }
+    .auto-evidence p { font-size: 12px; color: #d5dce8; line-height: 1.5; margin: 0 0 7px; }
+    .auto-evidence p:last-child { margin: 0; }
+    .auto-evidence strong { color: #ebcd92; }
+    .auto-conditions { color: #bac6d6; line-height: 1.5; margin: 7px 0 0; padding-left: 17px; }
+    .auto-conditions li { margin: 4px 0; }
+    .auto-group-top { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .auto-group-cards { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .auto-mini { display: flex; gap: 6px; align-items: center; min-width: 0; flex: 1 1 105px; }
+    .auto-mini .art { width: 32px; height: 34px; flex: 0 0 auto; border-radius: 4px; }
+    .auto-mini strong,.auto-mini .auto-card-link { font-size: 12px; }
+    .auto-mini div { min-width: 0; }
+    .auto-group-arrow { color: var(--accent); }
+    .auto-more { margin-top: 10px; font-size: 12px; }
+    @media (max-width: 850px) { .auto-filter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .auto-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) { .auto-selected { grid-template-columns: 65px minmax(0,1fr); padding: 10px; gap: 9px; } .auto-selected-art { height: 74px; } .auto-selected h3 { font-size: 18px; } .auto-filter-grid { gap: 8px; } .auto-filter-grid select { padding: 8px 5px; } .auto-pair { padding: 10px; } .auto-pair-main { grid-template-columns: 48px minmax(0,1fr); gap: 8px; } .auto-thumb { width: 48px; height: 51px; } .auto-card-title .costs { max-width: 82px; } }
+
   </style>
 </head>
 <body>
@@ -219,7 +273,7 @@
 
     <section class="panel synergy-panel" aria-label="Card synergy finder">
       <h2>Find card synergies</h2>
-      <p class="muted">Choose a card to explore researched interaction pathways: what starts the interaction, what enables it, and what payoff it can create.</p>
+      <p class="muted">Choose a card to see researched pathways and automatically discovered candidates, including what supplies an event and what responds to it.</p>
       <label for="synergy-card">Choose a card</label>
       <input id="synergy-card" type="search" list="card-options" placeholder="Start typing a card name…" autocomplete="off">
       <datalist id="card-options"></datalist>
@@ -230,10 +284,26 @@
           <div id="pathway-card-grid" class="pathway-card-grid"></div>
         </div>
       </details>
-      <div id="synergy-results" aria-live="polite">
-        <div class="empty">Load the catalogue, then choose a card to explore its possible synergies.</div>
+      <div id="selected-info"></div>
+      <div id="synergy-results">
+        <div class="empty">Choose a card after the catalogue loads to explore its possible synergies.</div>
       </div>
-      <p class="notice">The finder currently shows only pathways with an explicit chain of card-text interactions. “Mechanically plausible” means the listed text supports the steps, but multiplayer timing or edge cases may still need in-game verification. A missing result does not mean a card has no synergies.</p>
+      <section id="auto-section" aria-label="Automatic synergy candidates">
+        <div id="auto-controls" hidden>
+          <h3 class="auto-section-title">Automatic candidates</h3>
+          <p class="auto-section-desc">These rules read card text, actual event types, and who performs the event. Unspecified player triggers are treated as owner-only, and different character-specific card pools as different owners. Arrows show source event → responding effect, not necessarily play order.</p>
+          <div class="auto-filter-grid">
+            <div><label for="auto-direction">Direction</label><select id="auto-direction"><option value="">Both directions</option><option value="out">Selected supplies event</option><option value="in">Selected responds to event</option></select></div>
+            <div><label for="auto-scope">Ownership</label><select id="auto-scope"><option value="">Any ownership</option><option value="same">Same player, no teammate</option><option value="cross">Different players</option><option value="team">Teammate required</option></select></div>
+            <div><label for="auto-character">Other card's character</label><select id="auto-character"><option value="">All characters</option></select></div>
+            <div><label for="auto-depth">Combination size</label><select id="auto-depth"><option value="">All sizes</option><option value="pairs">Two cards</option><option value="groups">Three cards</option></select></div>
+          </div>
+          <button class="reset" id="auto-reset" type="button">Clear synergy filters</button>
+        </div>
+        <p id="auto-status" class="auto-status" role="status"></p>
+        <div id="auto-results"></div>
+      </section>
+      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible.</p>
     </section>
 
     <section id="results" aria-live="polite">
@@ -247,6 +317,7 @@
     <br>Card data and artwork source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
 
+  <script src="synergy-engine.js"></script>
   <script>
     (() => {
       "use strict";
@@ -923,26 +994,184 @@
           available.map(c => '<span class="tag">' + safeText(c.name) + ' · ' + safeText(characterName(c.color)) + '</span>').join("") +
           '</div></article>';
       }
+      // Automatic links are independent of the researched pathway list.
+      let autoIndex = null;
+      let autoSelection = "";
+      let autoGroups = [];
+      const AUTO_PAGE = 8;
+      const autoLimits = {specific:AUTO_PAGE, conditional:AUTO_PAGE, general:6, groups:6};
+      const autoControls = document.getElementById("auto-controls");
+      const autoOutput = document.getElementById("auto-results");
+      const selectedInfo = document.getElementById("selected-info");
+      const autoStatus = document.getElementById("auto-status");
+      const autoDirection = document.getElementById("auto-direction");
+      const autoScope = document.getElementById("auto-scope");
+      const autoCharacter = document.getElementById("auto-character");
+      const autoDepth = document.getElementById("auto-depth");
+      function resetAutoLimits() {
+        Object.assign(autoLimits,{specific:AUTO_PAGE,conditional:AUTO_PAGE,general:6,groups:6});
+      }
+      function eventName(event) { return window.STS2SynergyEngine?.EVENTS[event] || event; }
+      function ownershipText(link) {
+        return (link.mode==="same"?"Same owner":"Different owners") +
+          (link.team && link.mode==="same"?" · teammate required":"");
+      }
+      function exploreButton(card,label) {
+        return '<button type="button" class="auto-card-link" data-explore="'+safeText(card.id)+'">'+safeText(label||card.name)+'</button>';
+      }
+      function autoCardMini(card, selectedId) {
+        return '<div class="auto-mini" data-character="'+characterTheme(card)+'">'+cardArtwork(card)+
+          '<div><span class="auto-char">'+safeText(characterName(card.color))+'</span>'+
+          (card.id===selectedId?'<strong>'+safeText(card.name)+'</strong>':exploreButton(card))+'</div></div>';
+      }
+      function explainLink(link) {
+        const requirements=link.conditions.map(item=>'<li>'+safeText(item)+'</li>').join("");
+        return '<div class="auto-evidence"><p><strong>'+safeText(link.from.name)+' → '+safeText(link.to.name)+
+          '</strong> · '+safeText(eventName(link.event))+'</p><p><strong>Source text:</strong> '+safeText(descriptionText(link.p.evidence))+
+          '</p><p><strong>Responding text:</strong> '+safeText(descriptionText(link.n.evidence))+
+          '</p><p><strong>Who:</strong> '+safeText(link.actor)+'</p><p><strong>Why:</strong> '+safeText(link.n.reason)+
+          '</p>'+(requirements?'<ul class="auto-conditions">'+requirements+'</ul>':'')+'</div>';
+      }
+      function renderPair(pair,selectedId) {
+        const other=pair.from.id===selectedId?pair.to:pair.from;
+        const direction=pair.from.id===selectedId?"Selected card supplies the event":"Selected card responds to the event";
+        const link=pair.links[0];
+        return '<article class="auto-pair" data-character="'+characterTheme(other)+'"><div class="auto-pair-main">'+
+          cardArtwork(other,"auto-thumb")+'<div class="auto-pair-copy"><div class="auto-card-title"><div><div class="auto-char">'+
+          safeText(characterName(other.color))+' · '+safeText(other.type)+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
+          '<div class="auto-arrow">'+safeText(pair.from.name)+' <span aria-hidden="true">→</span><span class="sr-only"> to </span> '+safeText(pair.to.name)+'</div>'+
+          '<div class="auto-meta"><span class="tag keyword">'+safeText(eventName(link.event))+'</span><span class="tag">'+safeText(ownershipText(link))+'</span>'+
+          (pair.links.length>1?'<span class="tag">'+pair.links.length+' event links</span>':'')+'</div>'+
+          '<p class="auto-reason">'+safeText(link.n.reason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
+          '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
+          '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+
+          describeMechanics(other,other.description)+pair.links.map(explainLink).join("")+'</details></article>';
+      }
+      function renderAutoGroup(group,selectedId) {
+        const kind=group.kind==="shared"?"Shared event":"Three-card chain";
+        const sentence=group.kind==="shared"?
+          group.cards[0].name+" can supply the same type of event to "+group.cards[1].name+" and "+group.cards[2].name+".":
+          group.cards[0].name+" supplies "+eventName(group.links[0].event).toLowerCase()+"; "+group.cards[1].name+
+          " can respond with "+eventName(group.links[1].event).toLowerCase()+", which "+group.cards[2].name+" uses.";
+        return '<article class="auto-group"><div class="auto-group-top"><span class="tag keyword">'+safeText(kind)+'</span><span class="tag">'+
+          (group.team?'Teammate involved':'Same owner')+'</span></div><div class="auto-group-cards">'+
+          group.cards.map((c,i)=> (i>0?'<span class="auto-group-arrow" aria-hidden="true">'+(group.kind==="shared"&&i===2?'+':'→')+'</span>':'')+autoCardMini(c,selectedId)).join("")+
+          '</div><p class="auto-reason">'+safeText(sentence)+'</p><details class="auto-details"><summary>Evidence and ownership requirements</summary>'+
+          group.links.map(explainLink).join("")+'<p class="subtle">All relevant effects must be active at the right time. This is an automatic candidate, not a confirmed in-game sequence.</p></details></article>';
+      }
+      function scopeLink(link) {
+        const scope=autoScope.value;
+        if(scope==="same")return link.mode==="same"&&!link.team;
+        if(scope==="cross")return link.mode==="cross";
+        if(scope==="team")return link.team;
+        return true;
+      }
+      function pairFilter(pair,selectedId) {
+        if(autoDirection.value==="out"&&pair.from.id!==selectedId)return null;
+        if(autoDirection.value==="in"&&pair.to.id!==selectedId)return null;
+        const other=pair.from.id===selectedId?pair.to:pair.from;
+        if(autoCharacter.value&&String(other.color)!==autoCharacter.value)return null;
+        const links=pair.links.filter(scopeLink);
+        if(!links.length)return null;
+        return {...pair,links,level:links[0].level,score:links[0].score};
+      }
+      function groupFilter(group,selectedId) {
+        const slot=group.cards.findIndex(c=>c.id===selectedId);
+        const direction=autoDirection.value;
+        if(direction==="out"&&(group.kind==="shared"?slot!==0:slot===2))return false;
+        if(direction==="in"&&slot===0)return false;
+        if(autoCharacter.value&&!group.cards.some(c=>c.id!==selectedId&&String(c.color)===autoCharacter.value))return false;
+        if(autoScope.value==="same"&&group.team)return false;
+        if(autoScope.value==="cross"&&!group.modes.includes("cross"))return false;
+        if(autoScope.value==="team"&&!group.team)return false;
+        return true;
+      }
+      function groupSection(key,title,description,items,render,closed=false) {
+        if(!items.length)return "";
+        const content='<p class="auto-section-desc">'+safeText(description)+'</p><div class="auto-grid">'+
+          items.slice(0,autoLimits[key]).map(render).join("")+'</div>'+
+          (items.length>autoLimits[key]?'<button class="reset auto-more" type="button" data-more="'+key+'">Show '+Math.min(20,items.length-autoLimits[key])+
+            ' more ('+autoLimits[key]+' of '+items.length+' shown)</button>':'');
+        if(closed)return '<details class="auto-category auto-collapsible" data-auto-category="'+key+'"><summary>'+safeText(title)+' <span>'+items.length+'</span></summary>'+content+'</details>';
+        return '<section class="auto-category"><h4>'+safeText(title)+' <span>'+items.length+'</span></h4>'+content+'</section>';
+      }
+      function renderAutomatic(selected) {
+        if(!autoIndex){
+          autoStatus.textContent="The automatic matcher is unavailable; researched pathways still work.";
+          autoControls.hidden=true;autoOutput.innerHTML="";return;
+        }
+        if(autoSelection!==selected.id){
+          autoSelection=selected.id;resetAutoLimits();autoGroups=autoIndex.chains(selected.id);
+        }
+        autoControls.hidden=false;
+        const depth=autoDepth.value;
+        const pairs=depth==="groups"?[]:autoIndex.find(selected.id).map(p=>pairFilter(p,selected.id)).filter(Boolean).sort((a,b)=>b.score-a.score);
+        const groups=depth==="pairs"?[]:autoGroups.filter(g=>groupFilter(g,selected.id));
+        const counts={specific:[],conditional:[],general:[]};
+        for(const p of pairs)counts[p.level].push(p);
+        autoStatus.textContent=pairs.length+" two-card candidate"+(pairs.length===1?"":"s")+" · "+groups.length+" three-card candidate"+(groups.length===1?"":"s")+
+          " in this view. These are automatically inferred, not playtested.";
+        if(!pairs.length&&!groups.length){
+          autoOutput.innerHTML='<div class="empty">No automatic candidates match these filters. The rules do not cover every possible card interaction.</div>';return;
+        }
+        // Preserve the general section when the user expands a page of more results.
+        const openGeneral=autoOutput.querySelector('details[data-auto-category="general"]')?.open;
+        autoOutput.innerHTML=
+          groupSection("specific","Specific text matches","The source explicitly provides the event or state named by the responding card. Timing and actual resolution still matter.",counts.specific,p=>renderPair(p,selected.id))+
+          groupSection("conditional","Conditional interactions","An additional action, target, timing, resource, or other precondition must be satisfied.",counts.conditional,p=>renderPair(p,selected.id))+
+          groupSection("groups","Three-card combinations","A trigger can feed two effects, or one effect can supply the next trigger. Check all ownership and timing conditions.",groups.slice(0),g=>renderAutoGroup(g,selected.id))+
+          groupSection("general","General enablers","Ordinary actions such as playing a Skill or dealing attack damage can satisfy a trigger; these are usually less informative than specific combinations.",counts.general,p=>renderPair(p,selected.id),true);
+        const gen=autoOutput.querySelector('details[data-auto-category="general"]');
+        if(gen&&(openGeneral||(!counts.specific.length&&!counts.conditional.length&&!groups.length)))gen.open=true;
+      }
+      function renderSelectedCard(card) {
+        selectedInfo.innerHTML='<div class="auto-selected" data-character="'+characterTheme(card)+'">'+cardArtwork(card,"auto-selected-art")+
+           '<div><div class="auto-card-title"><div><div class="auto-char">'+safeText(characterName(card.color))+' · '+safeText(card.type)+'</div><h3>'+safeText(card.name)+'</h3></div>'+cardCosts(card)+'</div>'+
+          '<p class="desc">'+safeText(descriptionText(card.description)||"No additional effect text.")+'</p>'+describeMechanics(card,card.description)+'</div></div>';
+      }
+      function clearAuto() {
+        autoControls.hidden=true;autoOutput.innerHTML="";autoStatus.textContent="";selectedInfo.innerHTML="";
+        autoSelection="";autoGroups=[];
+      }
+      function bindAutomaticControls() {
+        [autoDirection,autoScope,autoCharacter,autoDepth].forEach(control=>control.addEventListener("change",()=>{
+          resetAutoLimits();const selected=findSelectedCard();if(selected)renderAutomatic(selected);
+        }));
+        document.getElementById("auto-reset").addEventListener("click",()=>{
+          [autoDirection,autoScope,autoCharacter,autoDepth].forEach(control=>{control.value="";});
+          resetAutoLimits();const selected=findSelectedCard();if(selected)renderAutomatic(selected);
+        });
+        autoOutput.addEventListener("click",event=>{
+          const more=event.target.closest("button[data-more]");
+          if(more&&Object.hasOwn(autoLimits,more.dataset.more)){
+            autoLimits[more.dataset.more]+=20;
+            const selected=findSelectedCard();if(selected)renderAutomatic(selected);return;
+          }
+          const button=event.target.closest("button[data-explore]");
+          if(!button)return;
+          const card=state.cards.find(c=>c.id===button.dataset.explore);if(!card)return;
+          synergyInput.value=cardLabel(card);renderSynergies();synergyInput.focus();
+          selectedInfo.scrollIntoView({behavior:"smooth",block:"nearest"});
+        });
+      }
+
       function renderSynergies() {
         const selected = findSelectedCard();
         if (!synergyInput.value.trim()) {
-          synergyResults.innerHTML = '<div class="empty">Choose a card to explore supported interaction pathways.</div>';
+          clearAuto();synergyResults.innerHTML = '<div class="empty">Choose a card to explore supported interaction pathways.</div>';
           return;
         }
         if (!selected) {
-          synergyResults.innerHTML = '<div class="empty">Choose a card from the suggestions so the finder can identify it.</div>';
+          clearAuto();synergyResults.innerHTML = '<div class="empty">Choose a card from the suggestions so the finder can identify it.</div>';
           return;
         }
+        renderSelectedCard(selected);
         const matches = PATHWAYS.filter(pathway => pathwayMatches(pathway, selected));
-        if (!matches.length) {
-          synergyResults.innerHTML = '<div class="empty"><strong>No researched pathway is currently listed for ' +
-            safeText(selected.name) + '.</strong><p>This is not evidence that the card has no synergies. The finder is deliberately withholding weak keyword-only matches while its interaction library is built out.</p></div>';
-          return;
-        }
-        synergyResults.innerHTML = '<p class="count">' + matches.length + ' researched pathway' +
-          (matches.length === 1 ? '' : 's') + ' involving <strong>' + safeText(selected.name) +
-          '</strong>. Open “Requirements and what to verify” to see the conditions.</p>' +
-          matches.map(renderPathway).join("");
+        synergyResults.innerHTML = '<h3 class="auto-section-title">Researched pathways</h3>'+
+          (matches.length?'<p class="count">'+matches.length+' researched pathway'+(matches.length===1?'':'s')+
+          '. Open “Requirements and what to verify” to see the conditions.</p>'+matches.map(renderPathway).join(""):
+          '<p class="auto-section-desc">No manually researched pathway yet. Check the automatic candidates below.</p>');
+        renderAutomatic(selected);
       }
 
       async function loadCards() {
@@ -966,6 +1195,13 @@
           populateFilters();
           buildSynergyOptions();
           buildPathwayDirectory();
+          try {
+            if(window.STS2SynergyEngine){
+              autoIndex=window.STS2SynergyEngine.build(cards);
+              addOptions(autoCharacter,[...new Set(cards.map(c=>c.color).filter(Boolean))].sort(),characterName);
+            }
+          } catch (engineError) { console.error("Automatic matcher:",engineError); }
+          bindAutomaticControls();
           synergyInput.addEventListener("input", renderSynergies);
           bindControls();
           renderResults();
