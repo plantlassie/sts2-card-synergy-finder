@@ -226,3 +226,143 @@ test("Sly chains require discarding the actual card, not just another discard",(
   assert(!facts("SNEAKY").provides.some(p=>p.event==="block"&&p.requires.some(k=>k.includes("Sly keyword"))));
   assert(actual.chains("REFLEX").some(g=>g.kind==="chain"&&g.cards[0].id==="HIDDEN_DAGGERS"&&g.cards[1].id==="REFLEX"&&g.links[1].event==="draw"));
 });
+
+// Focused anti-synergy and ranking regression cases, independent of a network fetch.
+const conflictFixtures=[
+  card("BATTLE_TRANCE","ironclad","Skill","Draw 3 cards. You cannot draw additional cards this turn."),
+  card("BULLET_TIME","silent","Skill","You cannot draw additional cards this turn. ALL cards in your Hand are free to play this turn."),
+  card("POMMEL_STRIKE","ironclad","Attack","Draw 1 card."),
+  card("ACROBATICS","silent","Skill","Draw 3 cards. Discard 1 card."),
+  card("PLOT","regent","Skill","Next turn, ALL players draw 2 cards."),
+  card("PREDATOR","silent","Attack","Next turn, draw 2 cards."),
+  card("WELL_LAID_PLANS","silent","Power","At the end of your turn, you no longer discard your Hand."),
+  card("HUDDLE_UP","colorless","Skill","ALL players draw 2 cards.",{target:"AllAllies"}),
+  card("CACOPHONY","necrobinder","Power","Every 33 cards drawn by ALL players, deal damage."),
+  card("CONSTELLATION","regent","Skill","Another player draws 1 card, gains 9 Block.",{target:"AnyAlly"}),
+  card("PANIC_BUTTON","colorless","Skill","Gain 30 Block. You cannot gain Block from cards for 2 turns."),
+  card("DEFEND_IRONCLAD","ironclad","Skill","Gain 5 Block."),
+  card("GLACIER","defect","Skill","Gain 6 Block. Channel 2 Frost."),
+  card("ZAP","defect","Skill","Channel 1 Lightning."),
+  card("FROST_ONLY","defect","Skill","Channel 1 Frost."),
+  card("FUSION","defect","Skill","Channel 1 Plasma."),
+  card("HYPERBEAM","defect","Attack","Lose 3 Focus this turn."),
+  card("DUALCAST","defect","Skill","Evoke your rightmost Orb twice."),
+  card("DEFRAGMENT","defect","Power","Gain 1 Focus."),
+  card("SACRIFICE","necrobinder","Skill","If Osty is alive, he dies and you gain Block equal to triple his Max HP."),
+  card("UNLEASH","necrobinder","Attack","Osty deals 6 damage. Deals additional damage equal to Osty's current HP.",{tags:["OstyAttack"]}),
+  card("SQUEEZE_ONLY_COUNT","necrobinder","Skill","Gain 5 Block for ALL your other Osty Attacks."),
+  card("SPUR","necrobinder","Skill","Summon 3. Osty heals 5 HP."),
+  card("REVIVE_ATTACK","necrobinder","Attack","Summon 3. Osty deals 5 damage."),
+  card("CORRUPTION","ironclad","Power","Skills cost 0 [E]. Whenever you play a Skill, Exhaust it."),
+  card("FIEND_FIRE","ironclad","Attack","Exhaust your Hand."),
+  card("SECOND_WIND","ironclad","Skill","Exhaust all non-Attack cards in your Hand."),
+  card("HEADBUTT","ironclad","Attack","Put a card from your Discard Pile on top of your Draw Pile."),
+  card("BEAT_DOWN","colorless","Skill","Play 3 random Attacks from your Discard Pile."),
+  card("NEOWS_FURY","event","Attack","Put up to 2 cards from your Discard Pile into your Hand."),
+  card("ENLIGHTENMENT","event","Skill","Reduce the cost of ALL cards in your Hand to 1 this turn."),
+  card("HELIX_DRILL","defect","Attack","Deal 3 damage for each [E] spent on other cards this turn."),
+  card("ORBIT","regent","Power","Every [E][E][E][E] you spend, gain [E]."),
+  card("GRAND_FINALE","silent","Attack","Can only be played if there are no cards in your Draw Pile.",{cost:0}),
+  card("THINKING_AHEAD","colorless","Skill","Draw 2 cards. Put 1 card from your Hand on top of your Draw Pile."),
+  card("SECRET_TECHNIQUE","colorless","Skill","Put a Skill from your Draw Pile into your Hand.")
+];
+const antiGraph=engine.build(conflictFixtures);
+const anti=(from,to,kind,mode)=>antiGraph.findConflicts(from).filter(x=>x.from.id===from&&x.to.id===to&&(!kind||x.kind===kind)&&(!mode||x.mode===mode));
+test("ranking promotes narrow mechanics and exact targets instead of ordinary card plays or resource affordability",()=>{
+  const haunt=actual.find("HAUNT");
+  assert(haunt[0].tier==="standout");
+  assert.equal(haunt[0].links[0].event,"playSoul");
+  assert(haunt.every((x,i)=>i===0||haunt[i-1].priority>=x.priority));
+  const sly=actual.find("HIDDEN_DAGGERS").find(x=>x.to.id==="REFLEX"&&x.mode==="same");
+  assert.equal(sly.tier,"standout");
+  assert.equal(sly.links[0].event,"discard");
+  assert(g.find("BASH").find(x=>x.to.id==="SNEAKY").tier==="general");
+  const onlyExhaust=g.find("EXHAUST_ONLY").find(x=>x.to.id==="DARK_EMBRACE");
+  assert.equal(onlyExhaust.tier,"situational");
+  const exact=g.find("BURNING_PACT").find(x=>x.to.id==="DRUM_OF_BATTLE");
+  assert(exact.priority>onlyExhaust.priority);
+  const rated=actual.find("DARKNESS").find(x=>x.from.id==="SHADOW_SHIELD"&&x.mode==="same");
+  assert(rated.tier==="standout");
+  assert.equal(engine.rankPair(rated,"evidence").links[0].event,"dark");
+  assert.equal(engine.rankPair(rated,"quality",[]),null);
+  assert(actual.chains("REFLEX").every(g=>Number.isFinite(g.priority)&&g.rankReason));
+});
+test("draw anti-synergies honor ownership, direction, timing and global draw thresholds",()=>{
+  assert(anti("BATTLE_TRANCE","POMMEL_STRIKE","draw-lock","same").length);
+  assert(!anti("BATTLE_TRANCE","ACROBATICS","draw-lock").length);
+  assert(anti("BULLET_TIME","ACROBATICS","draw-lock","same").length);
+  assert(!anti("BULLET_TIME","PLOT","draw-lock").length);
+  assert(!anti("BULLET_TIME","PREDATOR","draw-lock").length);
+  assert(anti("BULLET_TIME","HUDDLE_UP","draw-lock","cross").some(x=>x.team));
+  assert(anti("BULLET_TIME","CONSTELLATION","draw-lock","cross").some(x=>x.actor.includes("chosen recipient")));
+  assert(anti("BULLET_TIME","CACOPHONY","draw-trigger","cross").some(x=>x.reason.includes("other players' draws still count")));
+  assert(!anti("WELL_LAID_PLANS","ACROBATICS").length);
+  assert(antiGraph.findConflicts("ACROBATICS").some(x=>x.from.id==="BULLET_TIME"));
+});
+test("Panic Button matches direct card-supplied Block, not Frost or another player's self Block",()=>{
+  assert(anti("PANIC_BUTTON","DEFEND_IRONCLAD","block-lock","same").length);
+  assert(!anti("PANIC_BUTTON","DEFEND_IRONCLAD","block-lock","cross").length);
+  assert(anti("PANIC_BUTTON","CONSTELLATION","block-lock","cross").length);
+  assert(!anti("PANIC_BUTTON","FROST_ONLY","block-lock").length);
+  assert(anti("PANIC_BUTTON","GLACIER","block-lock","same").every(x=>x.affected.includes("Gain 6 Block")));
+});
+test("Osty death may suppress later attacks but does not erase owned card counts or prevent summoning",()=>{
+  assert(anti("SACRIFICE","UNLEASH","osty-death","same").length);
+  assert(!anti("SACRIFICE","SPUR","osty-death").length);
+  assert(!anti("SACRIFICE","REVIVE_ATTACK","osty-death").length);
+  assert(!anti("SACRIFICE","SQUEEZE_ONLY_COUNT","osty-death").length);
+});
+test("Focus loss is a conditional Orb tradeoff, not an anti-synergy with Plasma or Focus gain",()=>{
+  assert(anti("HYPERBEAM","FROST_ONLY","focus-loss","same").length);
+  assert(anti("HYPERBEAM","ZAP","focus-loss","same").length);
+  assert(anti("HYPERBEAM","DUALCAST","focus-loss","same").some(x=>x.severity==="tradeoff"&&x.condition.includes("Plasma")));
+  assert(!anti("HYPERBEAM","FUSION","focus-loss").length);
+  assert(!anti("HYPERBEAM","DEFRAGMENT","focus-loss").length);
+});
+test("exhaust and cost tradeoffs apply only to relevant owner, target type and resource",()=>{
+  assert(anti("CORRUPTION","HEADBUTT","exhaust-retrieval","same").length);
+  assert(!anti("CORRUPTION","BEAT_DOWN","exhaust-retrieval").length);
+  assert(anti("FIEND_FIRE","BEAT_DOWN","exhaust-retrieval","same").length);
+  assert(!anti("SECOND_WIND","BEAT_DOWN","exhaust-retrieval").length);
+  assert(anti("ENLIGHTENMENT","HELIX_DRILL","energy-cost","same").length);
+  assert(!anti("ENLIGHTENMENT","HELIX_DRILL","energy-cost","cross").length);
+  assert(anti("ENLIGHTENMENT","ORBIT","energy-cost","same").length);
+  assert(!anti("BULLET_TIME","HELIX_DRILL","energy-cost").length);
+});
+test("Grand Finale needs an empty draw pile, not merely any card mentioning the draw pile",()=>{
+  assert(anti("THINKING_AHEAD","GRAND_FINALE","fill-draw-pile","same").length);
+  assert(!anti("SECRET_TECHNIQUE","GRAND_FINALE","fill-draw-pile").length);
+  assert(anti("BULLET_TIME","GRAND_FINALE","empty-pile-draw","same").length);
+});
+test("all conflict records are distinct, evidence-backed, bidirectional in search, and multiplayer-safe",()=>{
+  const seen=new Set();
+  for(const c of [...actual.conflicts,...antiGraph.conflicts]){
+    const key=[c.from.id,c.to.id,c.kind,c.mode].join("|");
+    assert(c.from.id!==c.to.id&&c.blocking&&c.affected&&c.condition&&c.advice&&c.reason&&c.actor);
+    if(c.mode==="cross"||engine.isTeamCard(c.from)||engine.isTeamCard(c.to))assert(c.team);
+    const graph=actual.conflicts.includes(c)?actual:antiGraph;
+    assert(graph.findConflicts(c.from.id).includes(c)&&graph.findConflicts(c.to.id).includes(c));
+    // The two independent graphs can share the same fixture, so identify the graph.
+    const scoped=(graph===actual?"catalogue|":"fixtures|")+key;
+    assert(!seen.has(scoped));seen.add(scoped);
+  }
+});
+
+test("actual catalogue wording retains exact timing and negative exclusions",()=>{
+  if(!process.env.STS2_CARDS_FILE)return;
+  const real=(a,b,k)=>actual.findConflicts(a).filter(c=>c.from.id===a&&c.to.id===b&&c.kind===k);
+  assert(real("BATTLE_TRANCE","POMMEL_STRIKE","draw-lock").length);
+  assert(!real("BULLET_TIME","PLOT","draw-lock").length);
+  assert(!real("BULLET_TIME","PREDATOR","draw-lock").length);
+  assert(real("BULLET_TIME","ACROBATICS","draw-lock").length);
+  assert(real("PANIC_BUTTON","GLACIER","block-lock").length);
+  assert(!real("PANIC_BUTTON","ZAP","block-lock").length);
+  assert(real("SACRIFICE","UNLEASH","osty-death").length);
+  assert(!real("SACRIFICE","SPUR","osty-death").length);
+  assert(real("HYPERBEAM","GLACIER","focus-loss").length);
+  assert(!real("HYPERBEAM","FUSION","focus-loss").length);
+  assert(real("CORRUPTION","HEADBUTT","exhaust-retrieval").length);
+  assert(real("THINKING_AHEAD","GRAND_FINALE","fill-draw-pile").length);
+  assert(actual.find("CORRUPTION").find(p=>p.to.id==="DRUM_OF_BATTLE").tier==="standout");
+  assert(actual.find("PANIC_BUTTON").find(p=>p.to.id==="DARK_EMBRACE").tier==="situational");
+});
