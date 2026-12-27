@@ -1,0 +1,405 @@
+/* Rule-based interaction discovery. Card text is the evidence; a match is a candidate, not a simulation. */
+(function(root){
+  "use strict";
+  const CLASSES = new Set(["ironclad","silent","defect","regent","necrobinder"]);
+  const EVENTS = {
+    draw:"Draw cards", discard:"Discard cards", exhaust:"Exhaust a card", create:"Create a card",
+    createSoul:"Create a Soul", playSoul:"Play a Soul", soulExhaust:"A Soul enters the Exhaust Pile",
+    playShiv:"Play a Shiv", etherealExhaust:"An Ethereal card enters the Exhaust Pile", shivExhaust:"A Shiv enters the Exhaust Pile",
+    play:"Play a card", playAttack:"Play an Attack", playSkill:"Play a Skill", playPower:"Play a Power",
+    expensivePlay:"Play a card costing at least 2 Energy", playEthereal:"Play an Ethereal card",
+    playCheap:"Play inexpensive or additional cards", attackDamage:"Deal attack damage", attackHit:"Attack an enemy",
+    hpLoss:"Lose your own HP", block:"Gain Block", energy:"Gain Energy", strength:"Gain Strength",
+    dexterity:"Gain Dexterity", forge:"Forge", summon:"Summon Osty / increase his max HP", ostyAttack:"Osty attacks",
+    starGain:"Gain Stars", starSpend:"Spend Stars", energySpend:"Spend Energy", channel:"Channel an Orb", frost:"Channel Frost",
+    lightning:"Channel Lightning", evoke:"Evoke an Orb", evokeLightning:"Evoke Lightning",
+    createStatus:"Create a Status card", drawStatus:"Draw a Status card", debuff:"Apply a debuff to an enemy",
+    applyDoom:"Apply Doom to an enemy", applyVulnerable:"Apply Vulnerable to an enemy",
+    poison:"Poison on an enemy", doom:"Doom on an enemy", vulnerable:"Vulnerable on an enemy",
+    weak:"Weak on an enemy", debuffed:"A debuff on an enemy", shivSetup:"Have Shivs available",
+    sovereignBlade:"A Sovereign Blade is available", orb:"Have an Orb available", focus:"Gain Focus",
+    maxOsty:"Increase Osty's max HP", powerCopy:"Play a Power", attackExtra:"Play an additional Attack"
+  };
+  const R=(event,scope,pattern,reason,options={})=>({event,scope,pattern,reason,...options});
+  // Each rule describes the actor or enemy state demanded by the text, not a keyword in isolation.
+  const DEMAND_RULES=[
+    R("createSoul","self",/whenever you create a Soul/i,"The owner creates a Soul."),
+    R("playSoul","self",/whenever you play a Soul/i,"The Soul must be played by this card's owner."),
+    R("soulExhaust","self",/for each Soul in your Exhaust Pile/i,"The owner's Exhaust Pile must contain a Soul.",{conditional:"A Soul must actually reach that player's Exhaust Pile."}),
+    R("shivExhaust","self",/play every Shiv in your Exhaust Pile/i,"The owner's exhausted Shivs are replayed.",{conditional:"A Shiv must already be in the owner's Exhaust Pile."}),
+    R("shivSetup","self",/Shivs (?:deal|now hit|gain) |(?:first|next) Shiv you play/i,"The effect improves the owner's Shivs.",{conditional:"The owner must obtain and play a Shiv while the effect applies."}),
+    R("draw","self",/whenever you draw a card(?:\b|s)|every \d+ cards you draw|for each card drawn (?:during your turn|this combat)/i,"This effect counts cards drawn by its owner."),
+    R("draw","any",/every \d+ cards drawn by ALL players/i,"Draws by any player count toward the threshold.",{conditional:"Reach the stated total while the Power is active."}),
+    R("draw","self",/whenever you draw a card containing [“"']?Strike/i,"The owner must draw a Strike card.",{conditional:"A card containing Strike must be in the actual cards drawn.",specific:true}),
+    R("draw","self",/whenever you draw an Ethereal card/i,"The owner draws an Ethereal card.",{conditional:"An Ethereal card must be among the actual draws.",specific:true}),
+    R("draw","self",/whenever you draw a Status|first time you draw a Status/i,"The owner draws a Status card.",{conditional:"A Status must be among the actual draws.",specific:true}),
+    R("drawStatus","self",/whenever you draw a Status|first time you draw a Status/i,"The owner draws a Status card.",{specific:true}),
+    R("discard","self",/for each card discarded this turn/i,"The owner has discarded cards earlier this turn."),
+    R("exhaust","self",/whenever a card is Exhausted|if you have Exhausted a card this turn/i,"The owner's cards are Exhausted."),
+    R("exhaust","self",/for each card in your Exhaust Pile|if you have \d+ or more cards in your Exhaust Pile/i,"The payoff depends on cards in the owner's Exhaust Pile.",{conditional:"The relevant number of cards must still be in the Exhaust Pile."}),
+    R("exhaust","any",/for each card Exhausted this combat by ANYONE/i,"Cards Exhausted by any player count."),
+    R("create","self",/whenever you create a card|for each card you created this combat/i,"The owner creates a card."),
+    R("createStatus","self",/whenever you create a Status/i,"The owner creates a Status card."),
+    R("hpLoss","self",/whenever you lose HP on your turn|if you lost HP this turn|for each time you lost HP this combat/i,"The owner must actually lose HP.",{conditional:"The HP loss must occur within the stated turn/combat window."}),
+    R("block","self",/whenever you gain Block(?: on your turn)?/i,"The owner actually gains Block."),
+    R("block","other",/gain Block equal to the Block on another player/i,"Another player has Block available to copy.",{conditional:"That player must still have Block when this card resolves."}),
+    R("strength","self",/for each Strength you have/i,"The owner's current Strength increases the payoff.",{conditional:"The Strength must still be present when the card resolves."}),
+    R("forge","self",/whenever you Forge/i,"The owner performs Forge."),
+    R("sovereignBlade","self",/Sovereign Blade (?:deals|now deals|now gains|gains)/i,"The effect modifies a Sovereign Blade owned by this player.",{conditional:"The player must have a Sovereign Blade to use the improvement."}),
+    R("maxOsty","self",/equal to Osty's (?:Max|current) HP|triple his Max HP/i,"Osty's health increases the payoff.",{conditional:"Osty must be alive and have the relevant HP when this resolves."}),
+    R("ostyAttack","self",/if Osty has attacked this turn|for each other time he has attacked this turn|whenever Osty hits this enemy|Osty's attacks deal/i,"The owner's Osty attacks.",{conditional:"Osty must be alive; same-enemy and timing requirements still apply."}),
+    R("starGain","self",/whenever you spend or gain \[S\]|for each \[S\] gained this turn/i,"The owner gains Stars."),
+    R("starSpend","self",/whenever you spend (?:or gain )?\[S\]/i,"The owner spends Stars."),
+    R("energySpend","self",/for each \[E\] spent on other cards this turn|every (?:\[E\]){2,} you spend/i,"The owner spends Energy on cards.",{conditional:"Energy must actually be spent during the stated window, and Helix Drill excludes its own cost."}),
+    R("channel","self",/for each (?:unique|Channeled) Orb/i,"The owner has Orbs from Channeling.",{conditional:"The Orb must still be present; unique-Orb effects count distinct types."}),
+    R("frost","self",/if you have Frost|your Frost grants/i,"The owner has a Frost Orb.",{conditional:"Frost must still be present when the effect applies."}),
+    R("lightning","self",/Lightning already Channeled this combat/i,"The owner has previously Channeled Lightning."),
+    R("orb","self",/\bevoke (?:your|all of your)\b|trigger the passive ability of (?:your|all)\b/i,"The owner must have an Orb to Evoke or activate.",{conditional:"An appropriate Orb must be present."}),
+    R("evokeLightning","self",/whenever you Evoke Lightning/i,"The owner Evokes Lightning.",{conditional:"Lightning must be among the actual Evoked Orbs."}),
+    R("applyDoom","self",/whenever you apply Doom|if you applied Doom this turn/i,"The owner applies Doom, not an ally."),
+    R("applyVulnerable","self",/whenever you apply Vulnerable/i,"The owner applies Vulnerable, not an ally."),
+    R("debuff","self",/whenever you apply a debuff to an enemy/i,"The owner applies a debuff to an enemy."),
+    R("poison","enemy",/Poison (?:is triggered|triggers immediately|on ALL enemies)|if the enemy has Poison/i,"An enemy has Poison for this effect to exploit.",{conditional:"Relevant enemies must still have Poison when the effect resolves."}),
+    R("doom","enemy",/Doom already on this enemy|equal to the enemy's Doom|kill enemies with at least as much Doom as HP/i,"Doom on the enemy changes the payoff.",{conditional:"The target must still have Doom; the kill threshold must be met if applicable."}),
+    R("vulnerable","enemy",/for each Vulnerable on the enemy|double the enemy's Vulnerable|if the enemy is Vulnerable|Vulnerable enemies take|damage from Vulnerable enemies|Vulnerable and Weak are twice/i,"The relevant enemy is Vulnerable.",{conditional:"The effect must overlap with Vulnerable on the same enemy."}),
+    R("weak","enemy",/Weak enemies take|Vulnerable and Weak are twice/i,"The relevant enemy is Weak.",{conditional:"The effect must overlap with Weak on the same enemy."}),
+    R("debuffed","enemy",/for each unique debuff on the enemy|apply any debuffs on the enemy/i,"The target has one or more debuffs.",{conditional:"The same enemy must retain the relevant debuffs."}),
+    R("attackHit","other",/another player (?:has attacked|attacks) (?:the enemy|an enemy)/i,"Another player attacks the relevant enemy.",{broad:true,conditional:"For target-specific effects, use the same enemy and observe the stated timing."}),
+    R("attackDamage","other",/whenever other players deal attack damage/i,"Another player deals attack damage.",{broad:true,conditional:"Attack damage actually dealt during this turn determines the payoff."}),
+    R("attackDamage","other",/whenever their Attacks deal unblocked damage/i,"The chosen other player deals unblocked attack damage.",{broad:true,conditional:"Target the correct teammate and deal unblocked attack damage this turn."}),
+    R("attackDamage","self",/whenever an Attack deals unblocked damage|whenever Attacks deal damage/i,"The owner's attack deals damage.",{broad:true,conditional:"Damage must actually be dealt; unblocked damage is required when specified."}),
+    R("attackDamage","other",/takes double (?:attack )?damage from other players/i,"Another player damages the affected enemy.",{broad:true,conditional:"Attack the same enemy during the effect's duration; non-attack damage is not inferred."}),
+    R("attackHit","self",/whenever you attack an enemy|for every other time you've hit the enemy this turn/i,"The owner attacks the relevant enemy.",{broad:true,conditional:"Target and timing requirements still apply."}),
+    R("play","self",/whenever you play a card(?: this turn)?(?:,| during)|every time you play \d+ cards|if you play \d+ or more cards in a turn/i,"Cards actually played by the owner count toward the effect.",{broad:true}),
+    R("playAttack","self",/whenever you play an Attack|for each Attack (?:already )?played this turn|next Attack you play costs/i,"The owner plays an Attack.",{broad:true}),
+    R("playSkill","self",/whenever you play a Skill|when you play a Skill|for each Skill (?:already )?played this turn|every \d+ Skills you play|next Skill you play costs/i,"The owner plays a Skill.",{broad:true}),
+    R("playPower","self",/whenever you play a Power|next Power you play/i,"The owner plays a Power.",{broad:true}),
+    R("playPower","other",/next \d+ times they play a Power/i,"The chosen teammate plays a Power.",{conditional:"Choose the player who owns the Power before they play it."}),
+    R("playAttack","other",/next Attack another player plays on the enemy/i,"Another player plays an Attack on this enemy.",{conditional:"Play the enhancer first, then the teammate's Attack on that enemy."}),
+    R("expensivePlay","self",/whenever you play a card that costs \[E\]\[E\] or more/i,"The owner plays a card costing at least 2 Energy.",{conditional:"Its actual cost when played must still meet the threshold.",broad:true}),
+    R("playEthereal","self",/for each Ethereal card played this combat|whenever you play an Ethereal card|next Ethereal card you play costs/i,"The owner plays an Ethereal card."),
+    R("etherealExhaust","self",/play ALL Ethereal cards in your Exhaust Pile/i,"The owner's exhausted Ethereal cards can be played again.",{conditional:"The Ethereal card must have been Exhausted and still be in that pile."})
+  ];
+
+  const normalize=s=>String(s||"").replace(/[}]/g,"").replace(/\s+/g," ").trim();
+  const sentences=s=>normalize(s).split(/(?<=[.!?])\s+/).filter(Boolean);
+  const fixed=c=>CLASSES.has(String(c.color).toLowerCase())?String(c.color).toLowerCase():null;
+  const playable=c=>["Attack","Skill","Power"].includes(c.type)&&!(c.keywords||[]).includes("Unplayable")&&c.cost!==null&&c.cost!==undefined;
+  const special=c=>!fixed(c)&&c.color!=="colorless";
+  const evidenceLabel=c=>c.name + " is a " + c.type + " card.";
+  function compile(card){
+    const provides=[],needs=[];
+    const desc=normalize(card.description);
+    function give(event,scope,evidence,opts={}){
+      if(!EVENTS[event])throw new Error("Unknown event: "+event);
+      const fact={event,scope,evidence,conditional:"",broad:false,requires:[],...opts};
+      const key=[event,scope,evidence,fact.conditional,fact.requires.join(",")].join("|");
+      if(!provides.some(x=>x.key===key))provides.push({...fact,key});
+    }
+    function need(event,scope,evidence,reason,opts={}){
+      const key=[event,scope,evidence,reason].join("|");
+      if(!needs.some(x=>x.key===key))needs.push({event,scope,evidence,reason,conditional:"",broad:false,...opts,key});
+    }
+    if(!playable(card))return {card,provides,needs};
+    const kws=card.keywords||[];
+    for(const sentence of sentences(desc)){
+      for(const rule of DEMAND_RULES){
+        if(!rule.pattern.test(sentence))continue;
+        // Specialized draw triggers must not also emit a generic unrestricted draw requirement.
+        if(rule.event==="draw"&&!rule.specific&&/containing [“"']?Strike|draw an Ethereal card|draw a Status/i.test(sentence))continue;
+        // A conditional attack/precondition may require an actual same-target hit.
+        need(rule.event,rule.scope,sentence,rule.reason,{conditional:rule.conditional||"",broad:!!rule.broad,specific:!!rule.specific});
+      }
+    }
+    if(kws.includes("Sly"))need("discard","self","Sly keyword","Discard this specific Sly card during its owner's turn.",{conditional:"The Sly card must be in the owner's hand and actually be discarded before the end-of-turn discard.",specific:true,targetCard:card.id,targetType:card.type});
+    // Card-specific Exhaust payoffs, rather than a trigger on every exhausted card.
+    for(const sentence of sentences(desc))if(/when this card is Exhausted|if this is in your Exhaust Pile/i.test(sentence))need("exhaust","self",sentence,"Exhaust this specific card.",{conditional:"This particular card must be the card Exhausted (and be in the stated zone).",specific:true,targetCard:card.id,targetType:card.type});
+
+    // Paying/playing the card is an ordinary enabler. Broad candidates are grouped separately.
+    give("play","self",evidenceLabel(card),{broad:true});
+    give("play"+card.type,"self",evidenceLabel(card),{broad:true});
+    if(Number(card.cost)>=2)give("expensivePlay","self","Listed Energy cost: "+card.cost,{broad:true,conditional:"The actual cost when played must be at least 2 Energy."});
+    if(Number(card.star_cost)>0){
+      give("starSpend","self","Listed Star cost: "+card.star_cost,{conditional:"Pay the required Stars when playing this card."});
+      need("starGain","self","Listed Star cost: "+card.star_cost,"The owner needs Stars to pay this card's additional cost.",{conditional:"The gained Stars must still be available; the full listed Star cost is needed."});
+    }
+    if(Number(card.cost)>0)give("energySpend","self","Listed Energy cost: "+card.cost,{broad:true,conditional:"The actual Energy cost must be paid; a free play does not spend this amount."});
+    if(kws.includes("Ethereal")){
+      give("playEthereal","self","Ethereal keyword",{conditional:"Play the card before it is Exhausted at turn end."});
+      give("exhaust","self","Ethereal keyword",{targetCard:card.id,conditional:"Leave this card in hand when the turn ends; this is not an immediate Exhaust."});
+      give("etherealExhaust","self","Ethereal keyword",{conditional:"This card must actually enter the Exhaust Pile (e.g. remain in hand when the turn ends)."});
+    }
+    if(kws.includes("Exhaust")){
+      give("exhaust","self","Exhaust keyword",{targetCard:card.id,conditional:"Play the card; its Exhaust occurs as it resolves."});
+      if(kws.includes("Ethereal"))give("etherealExhaust","self","Ethereal and Exhaust keywords",{conditional:"Play and Exhaust this Ethereal card."});
+    }
+
+    // Created cards are not automatically played. The generated-token facts encode that extra action.
+    function token(kind,scope,evidence,opts={}){
+      const soul=kind==="Soul", p=soul?"playSoul":"playShiv";
+      const note="The recipient must obtain and actually play the "+kind+"; creation alone is not a play.";
+      give(p,scope,evidence,{...opts,conditional:[opts.conditional,note].filter(Boolean).join(" ")});
+      give(soul?"soulExhaust":"shivExhaust",scope,evidence,{...opts,conditional:[opts.conditional,note,"The token must actually reach that player's Exhaust Pile."].filter(Boolean).join(" ")});
+      if(soul)give("draw",scope,evidence,{...opts,conditional:[opts.conditional,note,"Playing an unupgraded Soul draws 2 cards."].filter(Boolean).join(" ")});
+      else {
+        give("shivSetup",scope,evidence,{...opts,conditional:[opts.conditional,"The recipient must have the Shiv available to play."].filter(Boolean).join(" ")});
+        give("playAttack",scope,evidence,{...opts,conditional:[opts.conditional,note].filter(Boolean).join(" ")});
+        give("attackHit",scope,evidence,{...opts,conditional:[opts.conditional,note,"The Shiv must attack the relevant enemy."].filter(Boolean).join(" ")});
+        give("attackDamage",scope,evidence,{...opts,conditional:[opts.conditional,note,"The Shiv must actually deal the required damage."].filter(Boolean).join(" ")});
+      }
+    }
+    if(card.id==="SOUL"){
+      give("playSoul","self",desc,{conditional:"The player must have obtained and played this token."});
+      give("soulExhaust","self","Soul has Exhaust.",{conditional:"The player must play and Exhaust this token."});
+    }
+    if(card.id==="SHIV"){
+      give("playShiv","self",desc,{conditional:"The player must have obtained and played this token."});
+      give("shivSetup","self","Shiv token.",{conditional:"The player must obtain the token."});
+      give("shivExhaust","self","Shiv has Exhaust.",{conditional:"The player must play and Exhaust the token."});
+    }
+    if(card.id==="SOVEREIGN_BLADE")give("sovereignBlade","self","Sovereign Blade token.",{conditional:"The player must acquire the Blade."});
+
+    for(const sentence of sentences(desc)){
+      // Identify the effect half; never match the verb in the 'whenever/if' trigger as a provider.
+      let effect=sentence, condition="",requires=[];
+      const pre=sentence.match(/^(?:whenever|when|if|every time|every (?:\d+|\[E\])|the first time)\b[\s\S]*?,\s*(.*)$/i);
+      if(pre){
+        effect=pre[1];condition="Requires the stated trigger or precondition.";
+        requires=needs.filter(n=>n.evidence===sentence).map(n=>n.key);
+      }else if(/^(?:whenever|when|if|every time|every (?:\d+|\[E\])|the first time)\b/i.test(sentence)){
+        // No unambiguous boundary: omit instead of treating the trigger as an output.
+        continue;
+      }
+      if(/\b(?:next turn|at the start of (?:your|the next)|at the end of (?:your|the next))\b/i.test(sentence))condition+=(condition?" ":"")+"Occurs at the stated later timing, not necessarily immediately.";
+      // Recipient scope. An ally recipient is not the same as the card owner.
+      const initialScope=/\b(?:ALL players|EVERYONE(?:'S)?|all allies)\b/i.test(effect)?(/\ball allies\b/i.test(effect)?"ally":"all"):
+        /^(?:another player|they|give another player)|\b(?:to (?:a random |another |an )?ally|to their (?:Draw Pile|Hand)|other players gain|another player gains)\b/i.test(effect)?"ally":"self";
+      const opts={conditional:condition,requires};
+      function add(event,scope=initialScope,extra={}){give(event,scope,sentence,{...opts,...extra,conditional:[opts.conditional,extra.conditional].filter(Boolean).join(" ")});}
+      // Enemy HP loss / Max HP changes are not self HP loss.
+      if(/(?:^|,\s*|\band\s+)lose (?:\d+|X) HP\b/i.test(effect)&&!/\benem(?:y|ies) lose/i.test(effect))add("hpLoss","self");
+      if(/\b(?:gain|gains|give another player)\s+(?:\d+|X|half that much|that much|Block equal to|Block)\s*Block\b/i.test(effect)||/\b(?:gain|gains) Block equal to/i.test(effect)||/\bgive another player Block/i.test(effect))add("block");
+      if(/\b(?:gain|gains)\s+(?:\[E\]|\d+\s*\[E\]|X\s*\[E\])/i.test(effect)&&!/cannot gain/i.test(effect)){
+        add("energy");
+        add("energySpend",initialScope,{conditional:"The recipient must actually spend the Energy on qualifying cards; merely gaining it is not spending it."});
+      }
+      if(/\b(?:gain|gains|give another player)\s+(?:\d+|X)\s+Strength\b/i.test(effect)&&!/^the enemy gains/i.test(effect))add("strength");
+      if(/\b(?:gain|gains|give another player)\s+(?:\d+|X)\s+Dexterity\b/i.test(effect)&&!/^the enemy gains/i.test(effect))add("dexterity");
+      if(/\b(?:gain|gains)\s+(?:\d+|X)\s+Focus\b/i.test(effect))add("focus");
+      if(/\b(?:gain|gains)\s+(?:\[S\]|\d+\s*\[S\]|X\s*\[S\])/i.test(effect))add("starGain");
+      // Draws are explicit actions, unlike putting a known card into hand.
+      if(/\b(?:draw|draws)\s+(?:\d+|X|a card|cards?\b|that many|up to\b)(?!\s+fewer)/i.test(effect)&&!/cannot draw|may not draw|draw pile|cards drawn|draw \d+ fewer/i.test(effect.replace(/\bDraw Pile\b/g,"pile"))){
+        add("draw");
+      }
+      // Deliberate discards only, not the word "Discard" in "Discard Pile".
+      if(/\bdiscard\s+(?:\d+|X|your Hand|a card|all cards|that many|any number)/i.test(effect)&&!/no longer discard|cannot discard/i.test(effect))add("discard");
+      if(/\bexhaust\s+(?:\d+|X|a card|a random|up to|your Hand|all |any number|it\b)/i.test(effect)&&!/exhaust pile/i.test(effect)){
+        const targetType=/\bnon-Attack cards/i.test(effect)?"non-Attack":/exhaust (?:a random|an) Attack/i.test(effect)?"Attack":/exhaust (?:all your |all )?Status cards/i.test(effect)?"Status":/exhaust it/i.test(effect)&&/play a Skill/i.test(sentence)?"Skill":null;
+        add("exhaust","self",{targetType,conditional:targetType?"Only the stated type of card qualifies.":/at random|top card/i.test(effect)?"The random or top card must be the intended target.":""});
+      }
+      if(/\bforge\s+(?:\d+|X|as well)\b/i.test(effect)){
+        add("forge");
+        add("sovereignBlade",initialScope,{conditional:"First Forge creates a Blade; later Forge improves the damage of the Blade."});
+      }
+      if(/\bsummon\s+(?:\d+|X)\b/i.test(effect)){
+        add("summon");add("maxOsty",initialScope,{conditional:"Summoning increases max HP if Osty is already alive; otherwise it summons him."});
+      }
+      if(/\bOsty deals \d+ damage\b/i.test(effect))add("ostyAttack","self",{conditional:"Osty must be alive."});
+      if(/\bchannel(?:s)?\s+(?:\d+|X|Plasma|Lightning|Frost|Dark|Glass|a random)/i.test(effect)){
+        add("channel");add("orb",initialScope,{conditional:"The Channeled Orb must remain in an Orb slot."});
+        if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Frost\b/i.test(effect))add("frost",initialScope,{conditional:"Frost must remain available."});
+        if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Lightning\b/i.test(effect))add("lightning");
+      }
+      if(/\bevoke\s+(?:your|all of your|all|an Orb)/i.test(effect)){
+        add("evoke","self",{conditional:"The player must have an Orb available."});
+        add("evokeLightning","self",{conditional:"A Lightning Orb must be among those actually Evoked."});
+      }
+      // Apply effects have an actor and a shared enemy state; exclude explicit self-debuffs.
+      if(/\b(?:apply|applies)\s+/i.test(effect)&&!/\bto yourself\b/i.test(effect)){
+        const tail=effect.slice(effect.search(/\b(?:apply|applies)\s+/i));
+        for(const [name,event,actor] of [["Poison","poison",null],["Doom","doom","applyDoom"],["Vulnerable","vulnerable","applyVulnerable"],["Weak","weak",null]]){
+          if(new RegExp("\\b"+name+"\\b","i").test(tail)){
+            add(event,"enemy",{conditional:"The same relevant enemy must receive the effect."});
+            add("debuff",initialScope,{conditional:"The debuff must successfully apply to an enemy."});
+            if(actor)add(actor,initialScope,{conditional:"The debuff must actually apply to an enemy."});
+            add("debuffed","enemy",{conditional:"The enemy must still have the applied debuff."});
+          }
+        }
+      }
+      // Creation: only explicit new cards, not moving existing cards, transforming them, or gaining keywords.
+      const creates=/\b(?:add|adds)\s+(?:\d+|X|a|an|that many|1 random|a copy)\b[^.]*?\b(?:into|to)\s+(?:your|their|ALL players|EVERYONE)/i.test(effect)&&!/\badd (?:Sly|Ethereal|Retain|Replay)\b/i.test(effect);
+      let made=/\b(?:add|adds)\s+(?:\d+|X|a|an)\s+(?:Inky\s+)?(Souls?|Shivs?)\b/i.exec(effect);
+      if(made){
+        const kind=/soul/i.test(made[1])?"Soul":"Shiv";
+        token(kind,initialScope,sentence,opts);
+        // Only count the creator's own creation. Sending a token to an ally does not prove the ally created it.
+        if(initialScope!=="ally"){add("create","self");if(kind==="Soul")add("createSoul","self");}
+      }else if(creates&&!/\bfrom (?:your|their|the)\b/i.test(effect)){
+        add("create",/^another player adds/i.test(effect)?"ally":"self");
+      }
+      if(/\b(?:add|adds)\s+(?:\d+|X|a|an)\s+(?:Dazed|Wounds?|Slimed|Burns?|Void|Status(?:es)?|Soot)\b/i.test(effect)){
+        add("createStatus","self");add("create","self");
+        add("drawStatus",initialScope,{conditional:"The created Status must later actually be drawn."});
+      }
+      if(/\btransform\b[^.]*\binto (?:a )?Soul\b/i.test(effect)){
+        token("Soul","self",sentence,{...opts,conditional:[condition,"Transforming a card supplies a Soul, but is not assumed to be a creation trigger."].filter(Boolean).join(" ")});
+      }
+      // A direct Attack is a broad enabler; do not label non-attack damage or Osty's separate damage as player attack damage.
+      if(card.type==="Attack"&&/(?:^|,\s*)deal\s+(?:\d+|X|damage\b)/i.test(effect)&&!/Osty deals/i.test(effect)){
+        add("attackHit","self",{broad:true,conditional:"The attack must hit the relevant enemy."});
+        add("attackDamage","self",{broad:true,conditional:"Attack damage must actually be dealt; Block may prevent it."});
+      }
+    }
+    return {card,provides,needs};
+  }
+
+  // Two card ownership is solved explicitly, not inferred from shared words.
+  function ownerModes(a,b,p,n){
+    const fa=fixed(a), fb=fixed(b), sameOK=!fa||!fb||fa===fb, crossOK=!fa||!fb||fa!==fb;
+    const modes=[];
+    function accept(mode,actor){
+      if((mode==="same"&&!sameOK)||(mode==="cross"&&!crossOK))return;
+      if(!modes.some(m=>m.mode===mode))modes.push({mode,actor});
+    }
+    if(p.scope==="enemy"||n.scope==="enemy"){
+      if(p.scope==="enemy"&&n.scope==="enemy"){
+        accept("same","Both effects refer to an enemy state; use the same relevant target.");
+        accept("cross","Both players act on the same relevant enemy; its state is shared.");
+      }
+      return modes;
+    }
+    if(p.scope==="self"){
+      if(n.scope==="self"||n.scope==="any")accept("same","The same player owns both cards and performs the event.");
+      if(n.scope==="other"||n.scope==="any")accept("cross","The source card's owner is another player relative to the payoff owner.");
+    }else if(p.scope==="ally"){
+      if(n.scope==="self"||n.scope==="any")accept("cross","The payoff owner must receive the event (choose them when the effect is targeted).");
+      if(n.scope==="other"||n.scope==="any")accept("same","One owner holds both cards, and a different player must receive and perform the event.");
+      // A third-player recipient is intentionally not inferred for differently owned cards.
+    }else if(p.scope==="all"){
+      if(n.scope==="self"||n.scope==="any"){
+        accept("same","Both cards have one owner; the all-player effect includes that owner.");
+        accept("cross","The all-player effect includes the payoff owner.");
+      }
+      if(n.scope==="other"||n.scope==="any"){
+        accept("same","Both cards have one owner; a different player must receive and perform the event.");
+        accept("cross","The source owner or another included player performs the required other-player event.");
+      }
+    }
+    return modes;
+  }
+  // Consistency across an entire chain: same-owner links unify players; cross-owner links separate them.
+  function feasibleChain(cards,modes){
+    const parent=cards.map((_,i)=>i);
+    function find(i){while(parent[i]!==i){i=parent[i];}return i;}
+    for(let i=0;i<modes.length;i++)if(modes[i]==="same")parent[find(i+1)]=find(i);
+    // Two cards of a fixed character can be held by the same owner even when that
+    // owner appears at non-adjacent positions in the chain (A -> B -> A).
+    const firstByClass=new Map();
+    for(let i=0;i<cards.length;i++){
+      const k=fixed(cards[i]);if(!k)continue;
+      if(firstByClass.has(k))parent[find(i)]=find(firstByClass.get(k));else firstByClass.set(k,i);
+    }
+    const fixedByGroup=new Map();
+    for(let i=0;i<cards.length;i++){
+      const k=fixed(cards[i]),g=find(i);if(!k)continue;
+      if(fixedByGroup.has(g)&&fixedByGroup.get(g)!==k)return false;
+      fixedByGroup.set(g,k);
+    }
+    return modes.every((mode,i)=>mode!=="cross"||find(i)!==find(i+1));
+  }
+  function unique(arr){return [...new Set(arr.filter(Boolean))];}
+  function modeLabel(mode){return mode==="same"?"Same owner":"Different owners";}
+  function build(cards){
+    const profiles=cards.map(compile), cardById=new Map(cards.map(c=>[c.id,c]));
+    const providers=new Map(), consumers=new Map(), outgoing=new Map(), incoming=new Map();
+    const put=(map,key,item)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(item);};
+    for(const {card,provides,needs} of profiles){
+      for(const p of provides)put(providers,p.event,{card,p});
+      for(const n of needs)put(consumers,n.event,{card,n});
+    }
+    const groups=new Map();
+    for(const [event,items] of providers){
+      for(const {card:a,p} of items)for(const {card:b,n} of consumers.get(event)||[]){
+        if(a.id===b.id)continue;
+        if(n.targetCard&&p.targetCard&&n.targetCard!==p.targetCard)continue;
+        if(n.targetType&&p.targetType&&(p.targetType==="non-Attack"?n.targetType==="Attack":p.targetType!==n.targetType))continue;
+        for(const owner of ownerModes(a,b,p,n)){
+          const broad=p.broad||n.broad;
+          const conditional=!!(p.conditional||n.conditional);
+          const level=broad?"general":conditional?"conditional":"specific";
+          const score=(broad?0:40)+(n.specific?15:0)+(conditional?0:10)+(p.requires.length?3:0);
+          const team=owner.mode==="cross"||p.scope==="ally"||n.scope==="other";
+          const link={from:a,to:b,event,p,n,mode:owner.mode,actor:owner.actor,team,level,score,
+            conditions:unique([p.conditional,n.conditional,special(a)?"Obtain the source token or special card first.":"",special(b)?"Obtain the payoff token or special card first.":""])};
+          const pair=a.id+"|"+b.id+"|"+owner.mode;
+          if(!groups.has(pair))groups.set(pair,{from:a,to:b,mode:owner.mode,team,links:[]});
+          groups.get(pair).links.push(link);
+        }
+      }
+    }
+    const pairs=[...groups.values()].map(pair=>{
+      const byEvent=new Map();
+      for(const l of pair.links){
+        const k=l.event+"|"+l.n.key;
+        if(!byEvent.has(k)||byEvent.get(k).score<l.score)byEvent.set(k,l);
+      }
+      pair.links=[...byEvent.values()].sort((a,b)=>b.score-a.score||a.event.localeCompare(b.event));
+      pair.score=pair.links[0].score;pair.level=pair.links[0].level;pair.team=pair.links.some(l=>l.team);
+      put(outgoing,pair.from.id,pair);put(incoming,pair.to.id,pair);
+      return pair;
+    });
+    const sort=(a,b)=>b.score-a.score||a.from.name.localeCompare(b.from.name)||a.to.name.localeCompare(b.to.name)||a.mode.localeCompare(b.mode);
+    for(const v of outgoing.values())v.sort(sort);
+    for(const v of incoming.values())v.sort(sort);
+
+    function find(id){
+      return [...(outgoing.get(id)||[]),...(incoming.get(id)||[])].sort(sort);
+    }
+    function chains(id){
+      // Require causal continuity: the middle card's output must explicitly depend on the first link's trigger.
+      // Broad attack/card-play matches are excluded from chains to avoid floods of trivial combinations.
+      const results=new Map();
+      const touching=new Set([id]);
+      for(const p of outgoing.get(id)||[])touching.add(p.to.id);
+      for(const p of incoming.get(id)||[])touching.add(p.from.id);
+      for(const middle of touching){
+        for(const first of incoming.get(middle)||[])for(const next of outgoing.get(middle)||[]){
+          if(first.from.id===next.to.id||![first.from.id,middle,next.to.id].includes(id))continue;
+          if(!feasibleChain([first.from,first.to,next.to],[first.mode,next.mode]))continue;
+          for(const a of first.links)for(const b of next.links){
+            if(a.level==="general"||b.level==="general"||!b.p.requires.includes(a.n.key))continue;
+            const key=[first.from.id,middle,next.to.id,first.mode,next.mode].join("|");
+            const score=a.score+b.score;
+            const candidate={kind:"chain",cards:[first.from,first.to,next.to],links:[a,b],modes:[first.mode,next.mode],team:a.team||b.team,score};
+            if(!results.has(key)||results.get(key).score<score)results.set(key,candidate);
+          }
+        }
+      }
+      // Common-event groups: one precise supplier can feed two different payoff cards.
+      // Restrict to a single self-owned event or shared enemy state; targeted ally events
+      // could require two different recipients and therefore are not combined.
+      for(const source of touching){
+        const list=outgoing.get(source)||[];
+        for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+          const first=list[i],second=list[j];
+          if(first.to.id===second.to.id||![source,first.to.id,second.to.id].includes(id))continue;
+          if(!feasibleChain([first.to,first.from,second.to],[first.mode,second.mode]))continue;
+          for(const a of first.links)for(const b of second.links){
+            if(a.level==="general"||b.level==="general"||a.p.key!==b.p.key||!["self","enemy"].includes(a.p.scope))continue;
+            if((a.n.targetCard&&b.n.targetCard&&a.n.targetCard!==b.n.targetCard)||(a.n.specific&&b.n.specific))continue;
+            if(a.event==="starGain"&&a.n.evidence.startsWith("Listed Star cost")&&b.n.evidence.startsWith("Listed Star cost"))continue;
+            const key=["shared",source,...[first.to.id+"|"+first.mode,second.to.id+"|"+second.mode].sort()].join("|");
+            const score=a.score+b.score;
+            const candidate={kind:"shared",cards:[first.from,first.to,second.to],links:[a,b],modes:[first.mode,second.mode],team:a.team||b.team,score};
+            if(!results.has(key)||results.get(key).score<score)results.set(key,candidate);
+          }
+        }
+      }
+      return [...results.values()].sort((a,b)=>b.score-a.score||a.cards.map(c=>c.name).join("|").localeCompare(b.cards.map(c=>c.name).join("|")));
+    }
+    return {profiles,cardById,pairs,find,chains,stats:{cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
+  }
+  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain};
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  else root.STS2SynergyEngine=api;
+})(typeof globalThis!=="undefined"?globalThis:this);
