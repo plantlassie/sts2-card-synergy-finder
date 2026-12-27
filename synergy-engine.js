@@ -79,7 +79,7 @@
     R("attackDamage","other",/whenever other players deal attack damage/i,"Another player deals attack damage.",{broad:true,conditional:"Attack damage actually dealt during this turn determines the payoff."}),
     R("attackDamage","other",/whenever their Attacks deal unblocked damage/i,"The chosen other player deals unblocked attack damage.",{broad:true,conditional:"Target the correct teammate and deal unblocked attack damage this turn."}),
     R("attackDamage","self",/whenever an Attack deals unblocked damage|whenever Attacks deal damage/i,"The owner's attack deals damage.",{broad:true,conditional:"Damage must actually be dealt; unblocked damage is required when specified."}),
-    R("attackDamage","other",/takes double (?:attack )?damage from other players/i,"Another player damages the affected enemy.",{broad:true,conditional:"Attack the same enemy during the effect's duration; non-attack damage is not inferred."}),
+    R("attackDamage","other",/takes (?:double|triple) (?:attack )?damage from other players/i,"Another player damages the affected enemy.",{broad:true,conditional:"Attack the same enemy during the effect's duration; non-attack damage is not inferred."}),
     R("attackHit","self",/whenever you attack an enemy|for every other time you've hit the enemy this turn/i,"The owner attacks the relevant enemy.",{broad:true,conditional:"Target and timing requirements still apply."}),
     R("play","self",/whenever you play a card(?: this turn)?(?:,| during)|every time you play \d+ cards|if you play \d+ or more cards in a turn/i,"Cards actually played by the owner count toward the effect.",{broad:true}),
     R("playAttack","self",/whenever you play an Attack|for each Attack (?:already )?played this turn|next Attack you play costs/i,"The owner plays an Attack.",{broad:true}),
@@ -87,8 +87,8 @@
     R("playPower","self",/whenever you play a Power|next Power you play/i,"The owner plays a Power.",{broad:true}),
     R("playPower","other",/next \d+ times they play a Power/i,"The chosen teammate plays a Power.",{conditional:"Choose the player who owns the Power before they play it."}),
     R("playAttack","other",/next Attack another player plays on the enemy/i,"Another player plays an Attack on this enemy.",{conditional:"Play the enhancer first, then the teammate's Attack on that enemy."}),
-    R("playAttack","self",/your next Attack is played an extra time/i,"The next Attack the owner plays is repeated.",{broad:true,conditional:"Play the modifier before the qualifying Attack, during the same turn."}),
-    R("playSkill","self",/your next Skill is played an extra time/i,"The next Skill the owner plays is repeated.",{broad:true,conditional:"Play the modifier before the qualifying Skill, during the same turn."}),
+    R("playAttack","self",/your next (?:Attack is|\d+ Attacks are) played an extra time/i,"The qualifying next Attack or Attacks the owner plays are repeated.",{broad:true,conditional:"Play the modifier before the qualifying Attack, during the same turn."}),
+    R("playSkill","self",/your next (?:Skill is|\d+ Skills are) played an extra time/i,"The qualifying next Skill or Skills the owner plays are repeated.",{broad:true,conditional:"Play the modifier before the qualifying Skill, during the same turn."}),
     R("play","self",/first card you play each turn is played an extra time/i,"The first card the owner plays each turn is repeated.",{broad:true,conditional:"The Power must be active and the card must be the qualifying first play."}),
     R("expensivePlay","self",/whenever you play a card that costs \[E\]\[E\] or more/i,"The owner plays a card costing at least 2 Energy.",{conditional:"Its actual cost when played must still meet the threshold.",broad:true}),
     R("playEthereal","self",/for each Ethereal card played this combat|whenever you play an Ethereal card|next Ethereal card you play costs/i,"The owner plays an Ethereal card."),
@@ -158,7 +158,7 @@
       const note="The recipient must obtain and actually play the "+kind+"; creation alone is not a play.";
       give(p,scope,evidence,{...opts,conditional:[opts.conditional,note].filter(Boolean).join(" ")});
       give(soul?"soulExhaust":"shivExhaust",scope,evidence,{...opts,conditional:[opts.conditional,note,"The token must actually reach that player's Exhaust Pile."].filter(Boolean).join(" ")});
-      if(soul)give("draw",scope,evidence,{...opts,conditional:[opts.conditional,note,"Playing an unupgraded Soul draws 2 cards."].filter(Boolean).join(" ")});
+      if(soul)give("draw",scope,evidence,{...opts,conditional:[opts.conditional,note,"Playing the Soul draws cards; its actual upgrade state determines the amount."].filter(Boolean).join(" ")});
       else {
         give("shivSetup",scope,evidence,{...opts,conditional:[opts.conditional,"The recipient must have the Shiv available to play."].filter(Boolean).join(" ")});
         give("playAttack",scope,evidence,{...opts,conditional:[opts.conditional,note].filter(Boolean).join(" ")});
@@ -200,7 +200,7 @@
         requires=[...new Set([...requires,...scaling.map(n=>n.key)])];
         condition+=(condition?" ":"")+"Requires a positive amount of the stated resource when measured.";
       }
-      if(card.cost==="X"||card.cost===-1)condition+=(condition?" ":"")+"The chosen X and resulting amount must be greater than zero.";
+      if(card.cost==="X"||card.cost===-1)condition+=(condition?" ":"")+(/\bX\s*\+\s*\d+/i.test(effect)?"Use the resulting X-plus-bonus amount; the bonus is not conditional on positive X.":"If this effect scales with X, the resulting amount must be positive.");
       // Recipient scope. An ally recipient is not the same as the card owner.
       const initialScope=/\b(?:ALL players|EVERYONE(?:'S)?|all allies)\b/i.test(effect)?(/\ball allies\b/i.test(effect)?"ally":"all"):
         /^(?:another player|they|give another player)|\b(?:to (?:a random |another |an )?ally|to their (?:Draw Pile|Hand)|other players gain|another player gains)\b/i.test(effect)?"ally":"self";
@@ -258,9 +258,9 @@
       if(/\bOsty deals \d+ damage\b/i.test(effect)||(/If Osty is alive/i.test(sentence)&&/\bhe deals \d+ damage/i.test(effect)))add("ostyAttack","self",{conditional:"Osty must be alive."+(card.id==="BONE_SHARDS"?" Bone Shards kills Osty after the attack; summon him again if a later effect needs him alive.":"")});
       if(/\bchannel(?:s)?\s+(?:\d+|X|Plasma|Lightning|Frost|Dark|Glass|a random)/i.test(effect)){
         add("channel");add("orb",initialScope,{conditional:"The Channeled Orb must remain in an Orb slot."});
-        if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Frost\b/i.test(effect))add("frost",initialScope,{conditional:"Frost must remain available."});
-        if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Lightning\b/i.test(effect))add("lightning");
-        if(/\bchannel(?:s)?\s+(?:\d+\s+|X\s+)?Dark\b/i.test(effect))add("dark",initialScope,{conditional:"Dark must still be in an Orb slot."});
+        if(/\bchannel(?:s)?\s+(?:\d+\s+|X(?:\+1)?\s+)?Frost\b/i.test(effect))add("frost",initialScope,{conditional:"Frost must remain available."});
+        if(/\bchannel(?:s)?\s+(?:\d+\s+|X(?:\+1)?\s+)?Lightning\b/i.test(effect))add("lightning");
+        if(/\bchannel(?:s)?\s+(?:\d+\s+|X(?:\+1)?\s+)?Dark\b/i.test(effect))add("dark",initialScope,{conditional:"Dark must still be in an Orb slot."});
       }
       if(/\bevoke\s+(?:your|all of your|all|an Orb)/i.test(effect)){
         add("evoke","self",{conditional:"The player must have an Orb available."});
@@ -579,6 +579,144 @@
     for(const list of byCard.values())list.sort(sort);
     return {conflicts:values,findConflicts:id=>byCard.get(id)||[]};
   }
+  // Spire Archive's cost upgrade is a replacement cost; other numeric fields are deltas.
+  // Never fabricate a changed effect: use explicit upgraded text first, then validated
+  // template substitutions or unambiguous existing numeric fields. Report unresolved deltas.
+  const hasUpgrade=c=>!!(c?.upgrade&&typeof c.upgrade==="object"&&!Array.isArray(c.upgrade)&&Object.keys(c.upgrade).length);
+  const reEscape=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  function upgradeCard(card){
+    if(!hasUpgrade(card))return null;
+    const u=card.upgrade, original=String(card.description||""), vars={...(card.vars||{})};
+    const deltas=Object.entries(u).filter(([k,v])=>typeof v==="number"&&!["cost","star_cost"].includes(k));
+    const resolved=new Set(), changes=[], unresolved=[];
+    const upgraded={...card,name:(card.name||card.id).replace(/\+$/,"")+"+",isUpgraded:true,baseName:card.name,vars,
+      keywords:[...new Set([...(card.keywords||[]).filter(k=>!(Array.isArray(u.remove_keywords)&&u.remove_keywords.includes(k))),...(Array.isArray(u.add_keywords)?u.add_keywords:[])])]};
+    // Costs are absolute values, including zero. The data uses -1 for X.
+    for(const k of ["cost","star_cost"])if(Object.hasOwn(u,k)){
+      if((typeof u[k]==="number"&&Number.isInteger(u[k])&&u[k]>=-1)||u[k]==="X"){
+        upgraded[k]=u[k];if(u[k]!==card[k])changes.push({key:k,from:card[k],to:u[k]});
+      }else unresolved.push(k);
+    }
+    if(Array.isArray(u.add_keywords))for(const k of u.add_keywords)if(!(card.keywords||[]).includes(k))changes.push({key:"add_keyword",to:k});
+    if(Array.isArray(u.remove_keywords))for(const k of u.remove_keywords)if((card.keywords||[]).includes(k))changes.push({key:"remove_keyword",from:k});
+    const variableFor=k=>{
+      const candidates=[k,"power_"+k,k+"_var",...(k==="stars"?["stars_var"]:[])];
+      return candidates.find(v=>typeof vars[v]==="number");
+    };
+    const specs=deltas.map(([key,delta])=>({key,delta,varKey:variableFor(key)})).map(d=>({...d,before:d.varKey?vars[d.varKey]:null,after:d.varKey?vars[d.varKey]+d.delta:null}));
+    for(const d of specs)if(d.varKey)vars[d.varKey]=d.after;
+    let result=original, textSource="base text with numeric deltas";
+    if(typeof u.description==="string"&&u.description.trim()){
+      result=u.description;textSource="supplied upgraded description";
+      for(const d of specs)resolved.add(d.key);
+    }else if(typeof card.description_template==="string"){
+      // Align the template to the *actual* base text. Preserve every matched
+      // literal/icon and non-upgraded placeholder exactly as displayed.
+      const t=card.description_template, tokens=[...t.matchAll(/\{([^{}]+)\}/g)];
+      if(tokens.length){
+        let at=0,pattern="^";
+        for(const token of tokens){pattern+=reEscape(t.slice(at,token.index))+"([\\s\\S]+?)";at=token.index+token[0].length;}
+        pattern+=reEscape(t.slice(at))+"$";
+        const m=original.match(new RegExp(pattern));
+        if(m){
+          let out="",last=0;
+          for(let i=0;i<tokens.length;i++){
+            const token=tokens[i],capture=m[i+1],spec=specs.find(d=>d.varKey===token[1]);
+            let replacement=capture;
+            if(spec&&spec.before!==null&&spec.after>=0){
+              if(capture===String(spec.before)){replacement=String(spec.after);resolved.add(spec.key);}
+              else for(const symbol of ["[E]","[S]"])if(spec.before>0&&capture===symbol.repeat(spec.before)&&Number.isInteger(spec.after)&&spec.after<=20){replacement=symbol.repeat(spec.after);resolved.add(spec.key);}
+            }
+            out+=t.slice(last,token.index)+replacement;last=token.index+token[0].length;
+          }
+          result=out+t.slice(last);textSource="validated description template";
+        }
+      }
+    }
+    if(typeof u.description!=="string"||!u.description.trim()){
+      // A missing template is common for simple resource/scaling effects. Only
+      // replace a value after confirming the old value and precise text context.
+      const replacements=[];
+      const resource=(s,icon)=>{
+        if(!Number.isInteger(s.before)||s.before<1||!Number.isInteger(s.after)||s.after<1||s.after>20)return [];
+        const p=icon==="[E]"?/(?:\[E\])+/g:/(?:\[S\])+/g;
+        const hits=[...result.matchAll(p)].filter(m=>{
+          if(m[0]!==icon.repeat(s.before))return false;
+          const clause=result.slice(0,m.index).split(/[.!?]/).pop();
+          return /\bgain(?:s)?\b[^.!?]*$/i.test(clause)&&!/\bcosts?\b|\bspend\b/i.test(clause.slice(clause.search(/\bgain(?:s)?\b/i)));
+        });
+        // Cost icons may coexist with gain icons; only a unique matching value is accepted.
+        return hits.length===1?[{start:hits[0].index,end:hits[0].index+hits[0][0].length,value:icon.repeat(s.after)}]:[];
+      };
+      const numeric=(s,pattern,all=false)=>{
+        const hits=[...result.matchAll(pattern)].filter(m=>m[1]===String(s.before));
+        if(!hits.length||(!all&&hits.length!==1))return [];
+        return hits.map(m=>{const start=m.index+m[0].indexOf(m[1]);return {start,end:start+m[1].length,value:String(s.after)};});
+      };
+      function contextual(s){
+        const key=s.key;
+        if(key==="energy")return resource(s,"[E]");
+        if(key==="stars"||key==="stars_per_turn"||key==="star_next_turn")return resource(s,"[S]");
+        const map={
+          damage:/\b(?:deal|deals) (\d+) damage\b/gi,
+          osty_damage:/\bOsty deals (\d+) damage\b/gi,
+          extra_damage:/\b(?:deal|deals) (\d+) (?:additional|extra|less) damage\b/gi,
+          block:/\b(?:gain|gains) (\d+) Block\b/gi,
+          cards:/\b(?:draw|draws) (\d+) cards?\b/gi,
+          forge:/\bForge (\d+)\b/gi,
+          summon:/\bSummon (\d+)\b/gi,
+          strength:/\b(?:gain|gains|lose|loses) (\d+) Strength\b/gi,
+          increase:/\bpermanently increase this card's (?:Block|damage) by (\d+)\b/gi,
+          calculation_base:card.id==="BEAT_INTO_SHAPE"?/\bForge (\d+)\b/gi:card.id==="NO_ESCAPE"?/\bApply (\d+) Doom\b/gi:/\b(?:deal|deals|gain|gains) (\d+) (?:damage|Block)\b/gi,
+          calculation_extra:card.id==="BEAT_INTO_SHAPE"?/\bForges an additional (\d+)\b/gi:/\b(?:gain|gains) (\d+) (?:additional Block|Focus this turn)\b/gi,
+          danse_macabre:/\bgain (\d+) Block\b/gi
+        };
+        if(map[key]){
+          const found=numeric(s,map[key],key==="calculation_base"&&card.id==="NO_ESCAPE");
+          if(found.length)return found;
+        }
+        // No validated text context: keep the base value and report the delta.
+        return [];
+      }
+      for(const s of specs){
+        if(resolved.has(s.key)||s.before===null||!Number.isFinite(s.after)||s.after<0)continue;
+        const hits=contextual(s);
+        if(hits.length&&hits.every(h=>!replacements.some(r=>h.start<r.end&&r.start<h.end))){
+          replacements.push(...hits);resolved.add(s.key);
+        }
+      }
+      for(const r of replacements.sort((a,b)=>b.start-a.start))result=result.slice(0,r.start)+r.value+result.slice(r.end);
+      if(replacements.length&&textSource!=="validated description template")textSource="validated numeric fields";
+    }
+    for(const s of specs){
+      if(!resolved.has(s.key))unresolved.push(s.key);
+      changes.push({key:s.key,delta:s.delta,from:s.before,to:s.after,resolved:resolved.has(s.key)});
+    }
+    for(const k of Object.keys(u))if(!["cost","star_cost","description","add_keywords","remove_keywords"].includes(k)&&typeof u[k]!=="number")unresolved.push(k);
+    upgraded.description=result;
+    upgraded.upgradeDetails={textSource,changes,unresolved:[...new Set(unresolved)],descriptionChanged:result!==original};
+    return upgraded;
+  }
+  function versionedCards(cards,{selectedId=null,selectedUpgraded=false,otherUpgraded=false}={}){
+    return cards.map(c=>(c.id===selectedId?selectedUpgraded:otherUpgraded)?upgradeCard(c)||c:c);
+  }
+  // Compare event relationships, not strings or numeric values, so a larger
+  // number in the same effect isn't misrepresented as an entirely new synergy.
+  function interactionKey(link){return [link.from.id,link.to.id,link.mode,link.event,link.p.scope,link.n.scope,link.p.targetCard||"",link.n.targetCard||"",link.p.targetType||"",link.n.targetType||""].join("|");}
+  function conflictKey(c){return [c.from.id,c.to.id,c.mode,c.kind].join("|");}
+  function compareVersions(base,current,id,seat=null){
+    const valid=(cards,owners)=>seat===null||owners?.some(a=>a[cards.findIndex(c=>c.id===id)]===seat);
+    const get=g=>{
+      const links=new Map(),conflicts=new Map();
+      for(const p of g.find(id))for(const l of p.links)if(valid([l.from,l.to],l.assignments))links.set(interactionKey(l),l);
+      for(const c of g.findConflicts(id))if(valid([c.from,c.to],c.assignments))conflicts.set(conflictKey(c),c);
+      return {links,conflicts};
+    };
+    const a=get(base),b=get(current);
+    const only=(x,y)=>[...x].filter(([k])=>!y.has(k)).map(([,v])=>v);
+    return {added:only(b.links,a.links),removed:only(a.links,b.links),addedConflicts:only(b.conflicts,a.conflicts),removedConflicts:only(a.conflicts,b.conflicts)};
+  }
+
   function build(cards,options={}){
     const party=normalizeParty(options.party);
     const selectedCards=party?cards.filter(c=>eligibleOwners(c,party).length):cards;
@@ -682,7 +820,8 @@
     const anti=buildConflicts(profiles,party);
     return {party,profiles,cardById,pairs,find,chains,...anti,stats:{eligibleCards:selectedCards.length,conflicts:anti.conflicts.length,cards:cards.length,classified:profiles.filter(x=>x.provides.length||x.needs.length).length,triggerCards:profiles.filter(x=>x.needs.length).length,pairs:pairs.length,rules:DEMAND_RULES.length}};
   }
-  const api={build,compile,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard,rankPair,rateLink,rateGroup,buildConflicts,eligibleOwners,partyAssignments,groupAssignments,normalizeParty};
+  const api={build,compile,hasUpgrade,upgradeCard,versionedCards,compareVersions,interactionKey,conflictKey,EVENTS,modeLabel,ownerModes,feasibleChain,isTeamCard,rankPair,rateLink,rateGroup,buildConflicts,eligibleOwners,partyAssignments,groupAssignments,normalizeParty};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else root.STS2SynergyEngine=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
+
