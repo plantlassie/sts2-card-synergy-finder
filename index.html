@@ -294,7 +294,7 @@
           <p class="auto-section-desc">These rules read card text, actual event types, and who performs the event. Unspecified player triggers are treated as owner-only, and different character-specific card pools as different owners. Arrows show source event → responding effect, not necessarily play order.</p>
           <div class="auto-filter-grid">
             <div><label for="auto-direction">Direction</label><select id="auto-direction"><option value="">Both directions</option><option value="out">Selected supplies event</option><option value="in">Selected responds to event</option></select></div>
-            <div><label for="auto-scope">Ownership</label><select id="auto-scope"><option value="">Any ownership</option><option value="same">Same player, no teammate</option><option value="cross">Different players</option><option value="team">Teammate required</option></select></div>
+            <div><label for="auto-scope">Ownership</label><select id="auto-scope"><option value="">Any ownership</option><option value="same">Solo-compatible (same owner)</option><option value="cross">Different players</option><option value="team">Co-op required</option></select></div>
             <div><label for="auto-character">Other card's character</label><select id="auto-character"><option value="">All characters</option></select></div>
             <div><label for="auto-depth">Combination size</label><select id="auto-depth"><option value="">All sizes</option><option value="pairs">Two cards</option><option value="groups">Three cards</option></select></div>
           </div>
@@ -303,7 +303,7 @@
         <p id="auto-status" class="auto-status" role="status"></p>
         <div id="auto-results"></div>
       </section>
-      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible.</p>
+      <p class="notice">Researched pathways are manually documented. Automatic candidates are rule-based suggestions, not confirmed in-game or ranked by power. Check evidence, timing, target, and owner requirements; missing results do not prove that an interaction is impossible. Automatic matching uses base card text. Co-op-only availability follows the <a href="https://slaythespire.wiki.gg/wiki/Category:Multiplayer-only_cards_(StS2)" target="_blank" rel="noopener noreferrer">multiplayer card list</a> for cards in this catalogue.</p>
     </section>
 
     <section id="results" aria-live="polite">
@@ -317,7 +317,7 @@
     <br>Card data and artwork source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
 
-  <script src="synergy-engine.js"></script>
+  <script src="synergy-engine.js?v=2"></script>
   <script>
     (() => {
       "use strict";
@@ -760,6 +760,7 @@
       function renderCard(card) {
         const keywords = Array.isArray(card.keywords) ? card.keywords : [];
         const meta = [card.type || "Unknown type", card.rarity || "Unknown rarity"];
+        if(window.STS2SynergyEngine?.isTeamCard?.(card))meta.push("Co-op only");
         const badges = meta.map(item => '<span class="tag">' + safeText(item) + '</span>').join("") +
           keywords.map(item => '<span class="tag keyword">' + safeText(item) + '</span>').join("");
         const upgrade = upgradeSummary(card);
@@ -1014,7 +1015,7 @@
       function eventName(event) { return window.STS2SynergyEngine?.EVENTS[event] || event; }
       function ownershipText(link) {
         return (link.mode==="same"?"Same owner":"Different owners") +
-          (link.team && link.mode==="same"?" · teammate required":"");
+          (link.team && link.mode==="same"?" · co-op required":"");
       }
       function exploreButton(card,label) {
         return '<button type="button" class="auto-card-link" data-explore="'+safeText(card.id)+'">'+safeText(label||card.name)+'</button>';
@@ -1038,7 +1039,7 @@
         const link=pair.links[0];
         return '<article class="auto-pair" data-character="'+characterTheme(other)+'"><div class="auto-pair-main">'+
           cardArtwork(other,"auto-thumb")+'<div class="auto-pair-copy"><div class="auto-card-title"><div><div class="auto-char">'+
-          safeText(characterName(other.color))+' · '+safeText(other.type)+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
+          safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
           '<div class="auto-arrow">'+safeText(pair.from.name)+' <span aria-hidden="true">→</span><span class="sr-only"> to </span> '+safeText(pair.to.name)+'</div>'+
           '<div class="auto-meta"><span class="tag keyword">'+safeText(eventName(link.event))+'</span><span class="tag">'+safeText(ownershipText(link))+'</span>'+
           (pair.links.length>1?'<span class="tag">'+pair.links.length+' event links</span>':'')+'</div>'+
@@ -1054,7 +1055,7 @@
           group.cards[0].name+" supplies "+eventName(group.links[0].event).toLowerCase()+"; "+group.cards[1].name+
           " can respond with "+eventName(group.links[1].event).toLowerCase()+", which "+group.cards[2].name+" uses.";
         return '<article class="auto-group"><div class="auto-group-top"><span class="tag keyword">'+safeText(kind)+'</span><span class="tag">'+
-          (group.team?'Teammate involved':'Same owner')+'</span></div><div class="auto-group-cards">'+
+          (group.team?'Co-op required':'Same owner')+'</span></div><div class="auto-group-cards">'+
           group.cards.map((c,i)=> (i>0?'<span class="auto-group-arrow" aria-hidden="true">'+(group.kind==="shared"&&i===2?'+':'→')+'</span>':'')+autoCardMini(c,selectedId)).join("")+
           '</div><p class="auto-reason">'+safeText(sentence)+'</p><details class="auto-details"><summary>Evidence and ownership requirements</summary>'+
           group.links.map(explainLink).join("")+'<p class="subtle">All relevant effects must be active at the right time. This is an automatic candidate, not a confirmed in-game sequence.</p></details></article>';
@@ -1126,7 +1127,7 @@
       }
       function renderSelectedCard(card) {
         selectedInfo.innerHTML='<div class="auto-selected" data-character="'+characterTheme(card)+'">'+cardArtwork(card,"auto-selected-art")+
-           '<div><div class="auto-card-title"><div><div class="auto-char">'+safeText(characterName(card.color))+' · '+safeText(card.type)+'</div><h3>'+safeText(card.name)+'</h3></div>'+cardCosts(card)+'</div>'+
+           '<div><div class="auto-card-title"><div><div class="auto-char">'+safeText(characterName(card.color))+' · '+safeText(card.type)+(window.STS2SynergyEngine?.isTeamCard?.(card)?' · Co-op only':'')+'</div><h3>'+safeText(card.name)+'</h3></div>'+cardCosts(card)+'</div>'+
           '<p class="desc">'+safeText(descriptionText(card.description)||"No additional effect text.")+'</p>'+describeMechanics(card,card.description)+'</div></div>';
       }
       function clearAuto() {
