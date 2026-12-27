@@ -191,6 +191,21 @@
     .auto-selected-art { height: 130px; border-radius: 7px; }
     .auto-selected h3 { margin: 4px 0 6px; font-size: 21px; }
     .auto-selected .desc { margin: 6px 0 0; }
+    .party-box { padding: 15px; margin: 15px 0 17px; background: #121e2b; border: 1px solid #3c5366; border-radius: 11px; }
+    .party-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .party-heading h3 { margin: 3px 0 4px; font-size: 17px; color: #f5e9d4; }
+    .party-heading p { margin: 0; max-width: 54ch; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .party-size-control { flex: 1 1 180px; max-width: 234px; }
+    .party-roster { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 15px; }
+    .party-roster[hidden], .party-focus[hidden], .party-slot[hidden] { display: none; }
+    .party-slot { min-width: 0; border: 1px solid var(--border); border-top: 3px solid var(--card-accent,#53667a); border-radius: 8px; padding: 10px; background: #192535; }
+    .party-slot label { display: block; font-size: 11px; color: var(--card-accent,#cbd6e4); font-weight: 700; }
+    .party-slot select { min-height: 38px; padding: 7px; font-size: 13px; }
+    .party-focus { margin-top: 11px; max-width: 350px; }
+    .party-status { font-size: 12px; color: #b3d8c9; margin: 11px 0 0; line-height: 1.5; }
+    .party-assignment { color: #b1d9d4; font-size: 11px; line-height: 1.5; margin: 8px 0 3px; overflow-wrap: anywhere; }
+    .party-assignment strong { color: #d1eee9; }
+    @media(max-width:730px){.party-roster{grid-template-columns: repeat(2,minmax(0,1fr));}.party-size-control{max-width:100%;}.party-box{padding:12px;}}
     .auto-section-title { font-size: 18px; margin: 23px 0 8px; color: #f5e9d4; }
     .auto-filter-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 13px 0; align-items: end; }
     .auto-filter-grid select { font-size: 12px; }
@@ -282,6 +297,14 @@
     <section class="panel synergy-panel" aria-label="Card synergy finder">
       <h2>Find card synergies</h2>
       <p class="muted">Choose a card to see researched pathways and automatically discovered candidates, including what supplies an event and what responds to it.</p>
+      <section class="party-box" aria-label="Party composition">
+        <div class="party-heading"><div><h3>Party composition</h3><p>Choose the characters in your run. Multiple players can use the same character; Eligible Colorless cards can belong to any player. Character-specific pools use normal access rules, not rare cross-character acquisitions.</p></div>
+          <div class="party-size-control"><label for="party-size">Party size</label><select id="party-size"><option value="">Any party — unfiltered</option><option value="1">Solo (1 player)</option><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div>
+        </div>
+        <div class="party-roster" id="party-roster" hidden></div>
+        <div class="party-focus" id="party-focus-wrap" hidden><label for="party-focus">Selected card's owner</label><select id="party-focus"><option value="">Any eligible party member</option></select></div>
+        <p class="party-status" id="party-status" role="status">Showing unrestricted interactions. This filter affects synergies and conflicts, not the full reference catalogue.</p>
+      </section>
       <label for="synergy-card">Choose a card</label>
       <input id="synergy-card" type="search" list="card-options" placeholder="Start typing a card name…" autocomplete="off">
       <datalist id="card-options"></datalist>
@@ -299,10 +322,10 @@
       <section id="auto-section" aria-label="Automatic synergy candidates">
         <div id="auto-controls" hidden>
           <h3 class="auto-section-title">Automatic candidates</h3>
-          <p class="auto-section-desc">These rules read card text, actual event types, and who performs the event. Unspecified player triggers are treated as owner-only, and different character-specific card pools as different owners. Arrows show the source → affected card, not necessarily play order. Synergy quality ranks how specific and useful a mechanical link is to explore, not how powerful a card is. Anti-synergies describe conditional conflicts and ways to avoid them.</p>
+          <p class="auto-section-desc">These rules read card text, actual event types, and who performs the event. Unspecified player triggers are treated as owner-only. Without a party, character-specific pools are assumed to have one owner each; a configured party supports separate players of the same character. Arrows show the source → affected card, not necessarily play order. Synergy quality ranks how specific and useful a mechanical link is to explore, not how powerful a card is. Anti-synergies describe conditional conflicts and ways to avoid them.</p>
           <div class="auto-filter-grid">
             <div><label for="auto-direction">Direction</label><select id="auto-direction"><option value="">Both directions</option><option value="out">Selected affects other card</option><option value="in">Other card affects selected</option></select></div>
-            <div><label for="auto-scope">Ownership</label><select id="auto-scope"><option value="">Any ownership</option><option value="same">Solo-compatible (same owner)</option><option value="cross">Different players</option><option value="team">Co-op required</option></select></div>
+            <div><label for="auto-scope">Ownership</label><select id="auto-scope"><option value="">Any ownership</option><option value="same">Solo-compatible (same owner)</option><option value="owner">Same owner (including co-op)</option><option value="cross">Different players</option><option value="team">Co-op required</option></select></div>
             <div><label for="auto-character">Other card's character</label><select id="auto-character"><option value="">All characters</option></select></div>
             <div><label for="auto-kind">Results</label><select id="auto-kind"><option value="">Synergies and conflicts</option><option value="positive">Synergies only</option><option value="negative">Anti-synergies only</option></select></div>
             <div><label for="auto-order">Rank by</label><select id="auto-order"><option value="">Synergy quality</option><option value="evidence">Evidence certainty</option></select></div>
@@ -327,7 +350,7 @@
     <br>Card data and artwork source: <a href="https://github.com/nkhoit/spire-archive" target="_blank" rel="noopener noreferrer">Spire Archive</a>.
   </footer>
 
-  <script src="synergy-engine.js?v=3"></script>
+  <script src="synergy-engine.js?v=4"></script>
   <script>
     (() => {
       "use strict";
@@ -843,6 +866,7 @@
       const PATHWAYS = [
         {
           id: "hellraiser-soulbound-soul",
+          partyRules:{minPlayers:2,same:[[0,2]],distinct:[[0,1]]},
           title: "Turn an ally's Souls into Strike-triggered attacks",
           cardIds: ["HELLRAISER", "SOULBOUND", "SOUL"],
           roles: [
@@ -861,6 +885,7 @@
         },
         {
           id: "team-attacks-feed-three-effects",
+          partyRules:{minPlayers:3,spareActor:true},
           title: "Coordinate team attacks for Doom, Block, and bonus damage",
           cardIds: ["GANG_UP", "SNEAKY", "UNDERWORLD"],
           roles: [
@@ -870,6 +895,7 @@
           ],
           summary: "A teammate's attacks can advance three different effects: they increase Gang Up's damage against that enemy, give the Sneaky owner Block, and let the Underworld owner apply Doom based on the attack damage dealt.",
           requirements: [
+            "A single attacker feeding all three payoffs must be a different player from every payoff owner (at least three players).",
             "Gang Up must target the same enemy that the other player attacked earlier that turn.",
             "Sneaky and Underworld must be active / played for their stated duration when the teammate attacks.",
             "The Sneaky and Underworld effects are separate benefits; they do not require Gang Up to be in the deck.",
@@ -880,6 +906,7 @@
         },
         {
           id: "furnace-team-forge",
+          partyRules:{minPlayers:2,same:[[0,1]]},
           title: "Make one player's Forge trigger benefit the whole team",
           cardIds: ["FURNACE", "HAMMER_TIME"],
           roles: [
@@ -898,6 +925,7 @@
         ,
         {
           id: "teammate-attacks-poison-and-doom",
+          partyRules:{minPlayers:3,spareActor:true},
           title: "Turn a teammate's attacks into Poison and Doom",
           cardIds: ["CONCOCT", "UNDERWORLD"],
           roles: [
@@ -906,6 +934,7 @@
           ],
           summary: "Choose a teammate with Concoct, then have them attack while Underworld is active. Their attacks can apply Poison through Concoct and Doom through Underworld, turning one teammate's damage into two distinct effects: Poison causes HP loss, while Doom can defeat a creature if it reaches the creature’s remaining HP.",
           requirements: [
+            "A single attacker feeding both payoffs must be a third player, other than the Concoct and Underworld owners.",
             "Concoct's owner must choose the player whose attacks will trigger its effect.",
             "Concoct requires that player's Attacks to deal unblocked damage; blocked damage does not satisfy that condition.",
             "Underworld must be active for the other player's attack damage to trigger its Doom effect.",
@@ -916,6 +945,7 @@
         },
         {
           id: "hp-loss-inferno-rupture",
+          partyRules:{same:[[0,1,2,3,4]]},
           title: "Turn self-inflicted HP loss into area damage and Strength",
           cardIds: ["INFERNO", "RUPTURE", "BLOODLETTING", "HEMOKINESIS", "OFFERING"],
           roles: [
@@ -937,17 +967,57 @@
         }
       ];
 
+      const PARTY_CLASSES=["ironclad","silent","defect","regent","necrobinder"];
+      const partySize=document.getElementById("party-size");
+      const partyRosterEl=document.getElementById("party-roster");
+      const partyFocusWrap=document.getElementById("party-focus-wrap");
+      const partyFocus=document.getElementById("party-focus");
+      const partyStatus=document.getElementById("party-status");
+      let activeParty=null,baseIndex=null;
+      const focusedSeat=()=>activeParty&&partyFocus.value!==""?Number(partyFocus.value):null;
+      function partyLabel(seat){return "Player "+(seat+1)+" · "+characterName(activeParty[seat]);}
+      function eligibleForParty(card,includeFocus=true){
+        if(!activeParty)return true;
+        const owners=window.STS2SynergyEngine.eligibleOwners(card,activeParty),focus=includeFocus?focusedSeat():null;
+        return focus===null?owners.length>0:owners.includes(focus);
+      }
+      function filteredAssignments(cards,assignments,selectedId){
+        if(!activeParty||!assignments)return assignments;
+        const seat=focusedSeat(),pos=cards.findIndex(c=>c.id===selectedId);
+        return seat===null||pos<0?assignments:assignments.filter(a=>a[pos]===seat);
+      }
+      function assignmentLine(cards,assignments,spare=false){
+        if(!activeParty||!assignments?.length)return "";
+        const chosen=assignments[0],parts=[];
+        const grouped=new Map();
+        for(let i=0;i<cards.length;i++){
+          if(!grouped.has(chosen[i]))grouped.set(chosen[i],[]);
+          grouped.get(chosen[i]).push(cards[i].name);
+        }
+        for(const [seat,names] of [...grouped].sort((a,b)=>a[0]-b[0]))parts.push(partyLabel(seat)+": "+names.join(", "));
+        if(spare){const seat=activeParty.findIndex((_,i)=>!grouped.has(i));if(seat>=0)parts.push(partyLabel(seat)+": other attacking player");}
+        const extra=assignments.length>1?" · "+assignments.length+" valid card-owner assignments":"";
+        return '<p class="party-assignment"><strong>Possible owners:</strong> '+safeText(parts.join(" | ")+extra)+'</p>';
+      }
+      function partyPathAssignments(pathway,selectedId){
+        if(!activeParty)return null;
+        const cards=pathway.cardIds.map(id=>state.cards.find(c=>c.id===id));
+        if(cards.some(c=>!c))return [];
+        return filteredAssignments(cards,window.STS2SynergyEngine.partyAssignments(cards,activeParty,pathway.partyRules),selectedId);
+      }
       function cardLabel(card) {
         return (card.name || card.id) + " — " + characterName(card.color);
       }
       function buildSynergyOptions() {
         synergyOptions.innerHTML = state.cards
-          .slice().sort((a,b) => cardLabel(a).localeCompare(cardLabel(b)))
+          .filter(c=>eligibleForParty(c)).sort((a,b) => cardLabel(a).localeCompare(cardLabel(b)))
           .map(c => '<option value="' + safeText(cardLabel(c)) + '"></option>').join("");
       }
       function buildPathwayDirectory() {
         const pathwayCounts = new Map();
-        PATHWAYS.forEach(pathway => pathway.cardIds.forEach(id => {
+        const viable=PATHWAYS.filter(p=>!activeParty||partyPathAssignments(p)?.some(tuple=>focusedSeat()===null||tuple.includes(focusedSeat())));
+        viable.forEach(pathway => pathway.cardIds.forEach(id => {
+          if(activeParty&&!partyPathAssignments(pathway,id)?.length)return;
           pathwayCounts.set(id, (pathwayCounts.get(id) || 0) + 1);
         }));
         const cards = Array.from(pathwayCounts.keys())
@@ -956,7 +1026,7 @@
           .sort((a, b) => cardLabel(a).localeCompare(cardLabel(b)));
         const summary = document.getElementById("pathway-browser-summary");
         const grid = document.getElementById("pathway-card-grid");
-        summary.textContent = "Browse researched cards (" + cards.length + " cards · " + PATHWAYS.length + " pathways)";
+        summary.textContent = "Browse researched cards (" + cards.length + " cards · " + viable.length + " pathways)";
         grid.innerHTML = cards.map(card => {
           const count = pathwayCounts.get(card.id);
           return '<button class="pathway-card-button" type="button" data-card-id="' + safeText(card.id) +
@@ -964,7 +1034,7 @@
             '" data-character="' + characterTheme(card) + '">' + cardArtwork(card) + '<span class="directory-text"><strong>' + safeText(card.name) + '</strong><small>' + safeText(characterName(card.color)) +
             ' · ' + count + (count === 1 ? ' pathway' : ' pathways') + '</small></span></button>';
         }).join("");
-        grid.addEventListener("click", event => {
+        grid.onclick = event => {
           const button = event.target.closest("button[data-card-id]");
           if (!button) return;
           const card = state.cards.find(item => item.id === button.dataset.cardId);
@@ -973,7 +1043,7 @@
           renderSynergies();
           synergyInput.focus();
           document.getElementById("synergy-results").scrollIntoView({ behavior: "smooth", block: "nearest" });
-        });
+        };
       }
 
       function findSelectedCard() {
@@ -982,9 +1052,9 @@
           state.cards.find(c => (c.name || "").toLowerCase() === value.toLowerCase());
       }
       function pathwayMatches(pathway, selected) {
-        return pathway.cardIds.includes(selected.id);
+        return pathway.cardIds.includes(selected.id)&&(!activeParty||partyPathAssignments(pathway,selected.id)?.length>0);
       }
-      function renderPathway(pathway) {
+      function renderPathway(pathway,selected) {
         const available = pathway.cardIds.map(id => state.cards.find(c => c.id === id)).filter(Boolean);
         const steps = pathway.roles.map((step, index) => {
           const card = state.cards.find(c => c.id === step.id);
@@ -999,7 +1069,7 @@
         const requirements = pathway.requirements.map(item => '<li>' + safeText(item) + '</li>').join("");
         return '<article class="pathway"><div class="pathway-top"><div><div class="path-kicker">INTERACTION PATHWAY</div><h3>' +
           safeText(pathway.title) + '</h3></div><span class="confidence">' + safeText(pathway.confidence) +
-          '</span></div><p class="path-summary">' + safeText(pathway.summary) + '</p><div class="path-steps">' + steps +
+          '</span></div><p class="path-summary">' + safeText(pathway.summary) + '</p>'+assignmentLine(available,partyPathAssignments(pathway,selected.id),pathway.partyRules?.spareActor)+'<div class="path-steps">' + steps +
           '</div><details class="path-more"><summary>Requirements and what to verify</summary><ul>' + requirements +
           '</ul><p class="muted">' + safeText(pathway.confidenceNote) + '</p></details><div class="path-card-list">Cards in this pathway: ' +
           available.map(c => '<span class="tag">' + safeText(c.name) + ' · ' + safeText(characterName(c.color)) + '</span>').join("") +
@@ -1029,20 +1099,20 @@
         return (link.mode==="same"?"Same owner":"Different owners") +
           (link.team && link.mode==="same"?" · co-op required":"");
       }
-      function exploreButton(card,label) {
-        return '<button type="button" class="auto-card-link" data-explore="'+safeText(card.id)+'">'+safeText(label||card.name)+'</button>';
+      function exploreButton(card,label,seat=null) {
+        return '<button type="button" class="auto-card-link" data-explore="'+safeText(card.id)+'"'+(seat===null||seat===undefined?'':' data-party-player="'+seat+'"')+'>'+safeText(label||card.name)+'</button>';
       }
-      function autoCardMini(card, selectedId) {
+      function autoCardMini(card, selectedId,seat=null) {
         return '<div class="auto-mini" data-character="'+characterTheme(card)+'">'+cardArtwork(card)+
           '<div><span class="auto-char">'+safeText(characterName(card.color))+'</span>'+
-          (card.id===selectedId?'<strong>'+safeText(card.name)+'</strong>':exploreButton(card))+'</div></div>';
+          (card.id===selectedId?'<strong>'+safeText(card.name)+'</strong>':exploreButton(card,null,seat))+'</div></div>';
       }
-      function explainLink(link) {
+      function explainLink(link,assigned=null) {
         const requirements=link.conditions.map(item=>'<li>'+safeText(item)+'</li>').join("");
         return '<div class="auto-evidence"><p><strong>'+safeText(link.from.name)+' → '+safeText(link.to.name)+
           '</strong> · '+safeText(eventName(link.event))+'</p><p><strong>Source text:</strong> '+safeText(descriptionText(link.p.evidence))+
           '</p><p><strong>Responding text:</strong> '+safeText(descriptionText(link.n.evidence))+
-          '</p><p><strong>Who:</strong> '+safeText(link.actor)+'</p><p><strong>Why:</strong> '+safeText(link.n.reason)+
+          '</p><p><strong>Who:</strong> '+safeText(link.actor)+'</p>'+assignmentLine([link.from,link.to],assigned?[assigned]:link.assignments)+'<p><strong>Why:</strong> '+safeText(link.n.reason)+
           '</p>'+(requirements?'<ul class="auto-conditions">'+requirements+'</ul>':'')+'</div>';
       }
       function evidenceText(level) {
@@ -1057,28 +1127,29 @@
         const link=pair.links[0];
         return '<article class="auto-pair" data-character="'+characterTheme(other)+'"><div class="auto-pair-main">'+
           cardArtwork(other,"auto-thumb")+'<div class="auto-pair-copy"><div class="auto-card-title"><div><div class="auto-char">'+
-          safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
+          safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other,null,link.assignments?.[0]?.[pair.from.id===selectedId?1:0])+'</div>'+cardCosts(other)+'</div>'+
           '<div class="auto-arrow">'+safeText(pair.from.name)+' <span aria-hidden="true">→</span><span class="sr-only"> to </span> '+safeText(pair.to.name)+'</div>'+
           '<div class="auto-meta"><span class="tag keyword">'+safeText(eventName(link.event))+'</span><span class="tag">'+safeText(ownershipText(link))+'</span>'+
           '<span class="tag '+(pair.tier==="standout"?'auto-priority':'')+'">'+safeText(qualityLabel(pair.tier))+'</span>'+
           '<span class="tag">'+safeText(evidenceText(link.level))+'</span>'+
           (pair.links.length>1?'<span class="tag">'+pair.links.length+' event links</span>':'')+'</div>'+
-          '<p class="auto-reason">'+safeText(link.n.reason)+'</p><p class="auto-rank-note">'+safeText(link.rankReason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
+          assignmentLine([pair.from,pair.to],link.assignments)+'<p class="auto-reason">'+safeText(link.n.reason)+'</p><p class="auto-rank-note">'+safeText(link.rankReason)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
           '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
           '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+
-          describeMechanics(other,other.description)+pair.links.map(explainLink).join("")+'</details></article>';
+          describeMechanics(other,other.description)+pair.links.map(l=>explainLink(l)).join("")+'</details></article>';
       }
       function renderAutoGroup(group,selectedId) {
         const kind=group.kind==="shared"?"Shared event":"Three-card chain";
+        const chosen=group.assignments?.[0];
         const sentence=group.kind==="shared"?
           group.cards[0].name+" can supply the same type of event to "+group.cards[1].name+" and "+group.cards[2].name+".":
           group.cards[0].name+" supplies "+eventName(group.links[0].event).toLowerCase()+"; "+group.cards[1].name+
           " can respond with "+eventName(group.links[1].event).toLowerCase()+", which "+group.cards[2].name+" uses.";
         return '<article class="auto-group"><div class="auto-group-top"><span class="tag keyword">'+safeText(kind)+'</span><span class="tag">'+
           (group.team?'Co-op required':'Same owner')+'</span><span class="tag '+(group.tier==="standout"?'auto-priority':'')+'">'+safeText(qualityLabel(group.tier))+'</span></div><div class="auto-group-cards">'+
-          group.cards.map((c,i)=> (i>0?'<span class="auto-group-arrow" aria-hidden="true">'+(group.kind==="shared"&&i===2?'+':'→')+'</span>':'')+autoCardMini(c,selectedId)).join("")+
-          '</div><p class="auto-reason">'+safeText(sentence)+'</p><p class="auto-rank-note">'+safeText(group.rankReason)+'</p><details class="auto-details"><summary>Evidence and ownership requirements</summary>'+
-          group.links.map(explainLink).join("")+'<p class="subtle">All relevant effects must be active at the right time. This is an automatic candidate, not a confirmed in-game sequence.</p></details></article>';
+          group.cards.map((c,i)=> (i>0?'<span class="auto-group-arrow" aria-hidden="true">'+(group.kind==="shared"&&i===2?'+':'→')+'</span>':'')+autoCardMini(c,selectedId,chosen?.[i])).join("")+
+          '</div>'+assignmentLine(group.cards,group.assignments)+'<p class="auto-reason">'+safeText(sentence)+'</p><p class="auto-rank-note">'+safeText(group.rankReason)+'</p><details class="auto-details"><summary>Evidence and ownership requirements</summary>'+
+          group.links.map((l,i)=>explainLink(l,chosen?(i===0?[chosen[0],chosen[1]]:[group.kind==="shared"?chosen[0]:chosen[1],chosen[2]]):null)).join("")+'<p class="subtle">All relevant effects must be active at the right time. This is an automatic candidate, not a confirmed in-game sequence.</p></details></article>';
       }
       function renderConflict(conflict,selectedId) {
         const other=conflict.from.id===selectedId?conflict.to:conflict.from;
@@ -1086,10 +1157,10 @@
         const requirements=conflict.conditions.map(item=>'<li>'+safeText(item)+'</li>').join("");
         return '<article class="auto-pair auto-conflict" data-character="'+characterTheme(other)+'"><div class="auto-pair-main">'+
           cardArtwork(other,"auto-thumb")+'<div class="auto-pair-copy"><div class="auto-card-title"><div><div class="auto-char">'+
-          safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other)+'</div>'+cardCosts(other)+'</div>'+
+          safeText(characterName(other.color))+' · '+safeText(other.type)+(window.STS2SynergyEngine?.isTeamCard?.(other)?' · Co-op only':'')+'</div>'+exploreButton(other,null,conflict.assignments?.[0]?.[conflict.from.id===selectedId?1:0])+'</div>'+cardCosts(other)+'</div>'+
           '<div class="auto-arrow">'+safeText(conflict.from.name)+' <span aria-hidden="true">⊣</span><span class="sr-only"> interferes with </span> '+safeText(conflict.to.name)+'</div>'+
           '<div class="auto-meta"><span class="tag auto-warning">'+safeText(conflict.category)+'</span><span class="tag">'+safeText(ownershipText(conflict))+'</span><span class="tag">'+(conflict.severity==="restriction"?"Restriction":"Tradeoff")+'</span></div>'+
-          '<p class="auto-reason">'+safeText(conflict.reason)+'</p><p class="auto-advice"><strong>How to avoid it:</strong> '+safeText(conflict.advice)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
+          assignmentLine([conflict.from,conflict.to],conflict.assignments)+'<p class="auto-reason">'+safeText(conflict.reason)+'</p><p class="auto-advice"><strong>How to avoid it:</strong> '+safeText(conflict.advice)+'</p><p class="auto-direction">'+safeText(direction)+'</p>'+
           '</div></div><details class="auto-details"><summary>Card text, evidence and conditions</summary>'+
           '<p class="desc">'+safeText(descriptionText(other.description)||"No additional effect text.")+'</p>'+describeMechanics(other,other.description)+
           '<div class="auto-evidence"><p><strong>Restricting text:</strong> '+safeText(descriptionText(conflict.blocking))+'</p><p><strong>Affected text:</strong> '+safeText(descriptionText(conflict.affected))+'</p>'+
@@ -1099,11 +1170,14 @@
         if(autoDirection.value==="out"&&conflict.from.id!==selectedId)return false;
         if(autoDirection.value==="in"&&conflict.to.id!==selectedId)return false;
         const other=conflict.from.id===selectedId?conflict.to:conflict.from;
-        return (!autoCharacter.value||String(other.color)===autoCharacter.value)&&scopeLink(conflict);
+        if((autoCharacter.value&&String(other.color)!==autoCharacter.value)||!scopeLink(conflict))return null;
+        const assignments=filteredAssignments([conflict.from,conflict.to],conflict.assignments,selectedId);
+        return activeParty?(assignments?.length?{...conflict,assignments}:null):conflict;
       }
       function scopeLink(link) {
         const scope=autoScope.value;
         if(scope==="same")return link.mode==="same"&&!link.team;
+        if(scope==="owner")return link.mode==="same";
         if(scope==="cross")return link.mode==="cross";
         if(scope==="team")return link.team;
         return true;
@@ -1113,7 +1187,10 @@
         if(autoDirection.value==="in"&&pair.to.id!==selectedId)return null;
         const other=pair.from.id===selectedId?pair.to:pair.from;
         if(autoCharacter.value&&String(other.color)!==autoCharacter.value)return null;
-        const links=pair.links.filter(scopeLink);
+        const links=pair.links.filter(scopeLink).map(link=>{
+          const assignments=filteredAssignments([pair.from,pair.to],link.assignments,selectedId);
+          return activeParty?(assignments?.length?{...link,assignments}:null):link;
+        }).filter(Boolean);
         if(!links.length)return null;
         return window.STS2SynergyEngine.rankPair(pair,autoOrder.value||"quality",links);
       }
@@ -1124,6 +1201,7 @@
         if(direction==="in"&&slot===0)return false;
         if(autoCharacter.value&&!group.cards.some(c=>c.id!==selectedId&&String(c.color)===autoCharacter.value))return false;
         if(autoScope.value==="same"&&group.team)return false;
+        if(autoScope.value==="owner"&&group.modes.includes("cross"))return false;
         if(autoScope.value==="cross"&&!group.modes.includes("cross"))return false;
         if(autoScope.value==="team"&&!group.team)return false;
         return true;
@@ -1143,14 +1221,14 @@
           autoControls.hidden=true;autoOutput.innerHTML="";return;
         }
         if(autoSelection!==selected.id){
-          autoSelection=selected.id;resetAutoLimits();autoGroups=autoIndex.chains(selected.id);
+          autoSelection=selected.id;resetAutoLimits();autoGroups=autoIndex.chains(selected.id,focusedSeat());
         }
         autoControls.hidden=false;
         const depth=autoDepth.value, kind=autoKind.value, order=autoOrder.value;
         const compare=order==="evidence"?(a,b)=>b.score-a.score||b.priority-a.priority:(a,b)=>b.priority-a.priority||b.score-a.score;
         const pairs=depth==="groups"||kind==="negative"?[]:autoIndex.find(selected.id).map(p=>pairFilter(p,selected.id)).filter(Boolean).sort(compare);
         const groups=depth==="pairs"||kind==="negative"?[]:autoGroups.filter(g=>groupFilter(g,selected.id)).sort(compare);
-        const conflicts=depth==="groups"||kind==="positive"?[]:autoIndex.findConflicts(selected.id).filter(c=>conflictFilter(c,selected.id));
+        const conflicts=depth==="groups"||kind==="positive"?[]:autoIndex.findConflicts(selected.id).map(c=>conflictFilter(c,selected.id)).filter(Boolean);
         const counts={specific:[],conditional:[],standout:[],situational:[],general:[]};
         for(const pair of pairs)counts[order==="evidence"?pair.level:pair.tier].push(pair);
         const summaries=[];
@@ -1203,6 +1281,11 @@
           const button=event.target.closest("button[data-explore]");
           if(!button)return;
           const card=state.cards.find(c=>c.id===button.dataset.explore);if(!card)return;
+          // Exploring the other card follows its shown owner when a particular player is selected.
+          if(activeParty&&focusedSeat()!==null&&button.dataset.partyPlayer!==undefined){
+            partyFocus.value=button.dataset.partyPlayer;autoSelection="";autoGroups=[];
+            buildSynergyOptions();buildPathwayDirectory();saveParty();
+          }
           synergyInput.value=cardLabel(card);renderSynergies();synergyInput.focus();
           selectedInfo.scrollIntoView({behavior:"smooth",block:"nearest"});
         });
@@ -1218,15 +1301,73 @@
           clearAuto();synergyResults.innerHTML = '<div class="empty">Choose a card from the suggestions so the finder can identify it.</div>';
           return;
         }
+        if(activeParty&&!eligibleForParty(selected)){
+          clearAuto();renderSelectedCard(selected);
+          synergyResults.innerHTML='<div class="empty">This card is not available to the current '+(focusedSeat()===null?'party':'selected player')+'. Choose a different card, owner, or party composition. The full catalogue is still available below.</div>';
+          return;
+        }
         renderSelectedCard(selected);
         const matches = PATHWAYS.filter(pathway => pathwayMatches(pathway, selected));
         synergyResults.innerHTML = '<h3 class="auto-section-title">Researched pathways</h3>'+
           (matches.length?'<p class="count">'+matches.length+' researched pathway'+(matches.length===1?'':'s')+
-          '. Open “Requirements and what to verify” to see the conditions.</p>'+matches.map(renderPathway).join(""):
-          '<p class="auto-section-desc">No manually researched pathway yet. Check the automatic candidates below.</p>');
+          '. Open “Requirements and what to verify” to see the conditions.</p>'+matches.map(pathway=>renderPathway(pathway,selected)).join(""):
+          '<p class="auto-section-desc">'+(activeParty?'No researched pathway matches this card and party.':'No manually researched pathway yet.')+' Check the automatic candidates below.</p>');
         renderAutomatic(selected);
       }
 
+      // Only character-slot preferences are stored locally in this visitor's browser.
+      const PARTY_STORAGE="sts2-party-v1";
+      function saveParty(){
+        try{localStorage.setItem(PARTY_STORAGE,JSON.stringify({size:partySize.value,slots:[...partyRosterEl.querySelectorAll("select")].map(e=>e.value),focus:partyFocus.value}));}catch{}
+      }
+      function updateParty({restoreFocus=null}={}){
+        const size=Number(partySize.value)||0;
+        const slots=[...partyRosterEl.querySelectorAll("select")];
+        partyRosterEl.hidden=!size;
+        slots.forEach((control,i)=>{
+          control.closest(".party-slot").hidden=i>=size;
+          control.closest(".party-slot").dataset.character=control.value||"colorless";
+        });
+        const chosen=slots.slice(0,size).map(e=>e.value);
+        const complete=size>0&&chosen.every(v=>PARTY_CLASSES.includes(v));
+        const oldKey=activeParty?.join("|")||"",newKey=complete?chosen.join("|"):"";
+        const oldFocus=restoreFocus===null?partyFocus.value:restoreFocus;
+        activeParty=complete?chosen:null;
+        partyFocusWrap.hidden=!complete;
+        partyFocus.innerHTML='<option value="">Any eligible party member</option>'+
+          (complete?chosen.map((_,i)=>'<option value="'+i+'">'+safeText(partyLabel(i))+'</option>').join(""):"");
+        if(complete&&oldFocus!==""&&Number(oldFocus)<size)partyFocus.value=oldFocus;
+        if(oldKey!==newKey||!autoIndex){
+          autoIndex=complete?window.STS2SynergyEngine.build(state.cards,{party:activeParty}):baseIndex;
+        }
+        const previousOther=autoCharacter.value;
+        const relatedColors=[...new Set(state.cards.filter(c=>!complete||window.STS2SynergyEngine.eligibleOwners(c,activeParty).length).map(c=>c.color).filter(Boolean))].sort();
+        autoCharacter.innerHTML='<option value="">All characters</option>';
+        addOptions(autoCharacter,relatedColors,characterName);
+        if(relatedColors.includes(previousOther))autoCharacter.value=previousOther;
+        partyStatus.textContent=complete?
+          "Filtering for "+chosen.map(characterName).join(" · ")+". Showing only feasible owners; special cards and tokens still have to be obtained. Party preferences are saved in this browser.":
+          size?"Choose all "+size+" character"+(size===1?"":"s")+" before the party filter applies. Results are unrestricted for now.":
+          "Showing unrestricted interactions. This filter affects synergies and conflicts, not the full reference catalogue.";
+        autoSelection="";autoGroups=[];resetAutoLimits();
+        buildSynergyOptions();buildPathwayDirectory();renderSynergies();saveParty();
+      }
+      function bindPartyControls(){
+        partyRosterEl.innerHTML=Array.from({length:4},(_,i)=>
+          '<div class="party-slot" data-character="colorless" hidden><label for="party-slot-'+i+'">Player '+(i+1)+'</label>'+
+          '<select id="party-slot-'+i+'"><option value="">Choose character</option>'+
+          PARTY_CLASSES.map(c=>'<option value="'+c+'">'+safeText(characterName(c))+'</option>').join("")+'</select></div>').join("");
+        const slots=[...partyRosterEl.querySelectorAll("select")];
+        let restored=null;try{restored=JSON.parse(localStorage.getItem(PARTY_STORAGE)||"null");}catch{}
+        if(restored&&["","1","2","3","4"].includes(restored.size)){
+          partySize.value=restored.size;
+          slots.forEach((slot,i)=>{if(PARTY_CLASSES.includes(restored.slots?.[i]))slot.value=restored.slots[i];});
+        }
+        partySize.addEventListener("change",()=>updateParty());
+        slots.forEach(slot=>slot.addEventListener("change",()=>updateParty()));
+        partyFocus.addEventListener("change",()=>{autoSelection="";autoGroups=[];resetAutoLimits();buildSynergyOptions();buildPathwayDirectory();renderSynergies();saveParty();});
+        updateParty({restoreFocus:restored?.focus??""});
+      }
       async function loadCards() {
         try {
           const first = await fetch(API + "?limit=400&offset=0");
@@ -1250,10 +1391,11 @@
           buildPathwayDirectory();
           try {
             if(window.STS2SynergyEngine){
-              autoIndex=window.STS2SynergyEngine.build(cards);
+              baseIndex=autoIndex=window.STS2SynergyEngine.build(cards);
               addOptions(autoCharacter,[...new Set(cards.map(c=>c.color).filter(Boolean))].sort(),characterName);
             }
           } catch (engineError) { console.error("Automatic matcher:",engineError); }
+          if(baseIndex)bindPartyControls();
           bindAutomaticControls();
           synergyInput.addEventListener("input", renderSynergies);
           bindControls();
